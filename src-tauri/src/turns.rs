@@ -65,13 +65,13 @@ pub fn apply_round(order: &mut Vec<String>, round: &[String]) {
 pub fn start(app: AppHandle) {
     let handle = app.clone();
     let ok = platform::start_attention_listener(Box::new(move |id| on_attention(&handle, id)));
-    app.state::<AppState>().0.lock().unwrap().turn_detection = ok;
+    app.state::<AppState>().lock().turn_detection = ok;
 }
 
 fn on_attention(app: &AppHandle, id: u64) {
     let (auto_focus, changed) = {
         let st = app.state::<AppState>();
-        let mut s = st.0.lock().unwrap();
+        let mut s = st.lock();
         let Some(w) = s.windows.iter().find(|w| w.id == id).cloned() else {
             return;
         };
@@ -115,7 +115,10 @@ mod tests {
         // Playing A; B flashes, then C; in the next round A flashes.
         assert_eq!(l.on_turn("B".into(), Some("A".into())), None);
         assert_eq!(l.on_turn("C".into(), Some("B".into())), None);
-        assert_eq!(l.on_turn("A".into(), Some("C".into())), Some(s(&["A", "B", "C"])));
+        assert_eq!(
+            l.on_turn("A".into(), Some("C".into())),
+            Some(s(&["A", "B", "C"]))
+        );
     }
 
     #[test]

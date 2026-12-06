@@ -39,6 +39,7 @@ Limitations:
 
 - Windows only for now.
 - If the game also flashes the window for other reasons, such as a private message, that counts as a turn.
+- Windows sometimes refuses to let a background app bring a window to the front. Domanage never simulates key presses to get around that, so in that case the window only flashes in the taskbar.
 
 ## Download
 

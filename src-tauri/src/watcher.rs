@@ -23,60 +23,83 @@ pub fn start(app: AppHandle) {
         let mut last: Option<Vec<AccountView>> = None;
         let mut overlay_visible = false;
         loop {
-            let fg = platform::foreground();
-            let (changed, want, need_apply, overlay_want) = {
-                let st = app.state::<AppState>();
-                let mut s = st.0.lock().unwrap();
-                if tick % SCAN_EVERY == 0 {
-                    s.windows = platform::list_windows(&s.config.process_names)
-                        .into_iter()
-                        .map(GameWindow::from_raw)
-                        .collect();
-                    if s.register_new_characters() {
-                        s.save();
-                    }
-                }
-                // Focus on the app itself (window or bar) does not count:
-                // keep the last known focus for next/previous.
-                match fg {
-                    Some(f) if f.pid == me => {}
-                    other => s.foreground = other.map(|f| f.id),
-                }
-                if s.turn.is_some_and(|(_, at)| at.elapsed() > TURN_TIMEOUT) {
-                    s.turn = None;
-                }
-                if s.overlay_save_at.is_some_and(|t| Instant::now() >= t) {
-                    s.overlay_save_at = None;
-                    s.save();
-                }
-                let accounts = s.accounts();
-                let changed = last.as_ref() != Some(&accounts);
-                if changed {
-                    last = Some(accounts);
-                }
-                let fg_is_game = fg.is_some_and(|f| s.windows.iter().any(|w| w.id == f.id));
-                let want = !s.hotkeys_suspended
-                    && !s.hotkeys_paused
-                    && match s.config.hotkey_scope {
-                        HotkeyScope::Always => true,
-                        HotkeyScope::DofusFocused => fg_is_game,
-                    };
-                let retry = want && !s.hotkey_errors.is_empty() && tick % RETRY_EVERY == 0;
-                let overlay_want = s.config.show_overlay && !s.windows.is_empty();
-                (changed, want, want != s.hotkeys_active || s.hotkeys_dirty || retry, overlay_want)
-            };
-            if need_apply {
-                hotkeys::apply(&app, want);
-            }
-            if changed {
-                state::emit_snapshot(&app);
-            }
-            if overlay_want != overlay_visible {
-                overlay::set_visible(&app, overlay_want);
-                overlay_visible = overlay_want;
+            let step = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                run_tick(&app, me, tick, &mut last, &mut overlay_visible)
+            }));
+            if step.is_err() {
+                eprintln!("watcher tick panicked; continuing");
             }
             tick = tick.wrapping_add(1);
             thread::sleep(TICK);
         }
     });
+}
+
+fn run_tick(
+    app: &AppHandle,
+    me: u32,
+    tick: u32,
+    last: &mut Option<Vec<AccountView>>,
+    overlay_visible: &mut bool,
+) {
+    let fg = platform::foreground();
+    let scanned = if tick.is_multiple_of(SCAN_EVERY) {
+        let names = app.state::<AppState>().lock().config.process_names.clone();
+        Some(platform::list_windows(&names))
+    } else {
+        None
+    };
+    let (changed, want, need_apply, overlay_want) = {
+        let st = app.state::<AppState>();
+        let mut s = st.lock();
+        if let Some(raw) = scanned {
+            s.windows = raw.into_iter().map(GameWindow::from_raw).collect();
+            if s.register_new_characters() {
+                s.save();
+            }
+        }
+        // Focus on the app itself (window or bar) does not count:
+        // keep the last known focus for next/previous.
+        match fg {
+            Some(f) if f.pid == me => {}
+            other => s.foreground = other.map(|f| f.id),
+        }
+        if s.turn.is_some_and(|(_, at)| at.elapsed() > TURN_TIMEOUT) {
+            s.turn = None;
+        }
+        if s.overlay_save_at.is_some_and(|t| Instant::now() >= t) {
+            s.overlay_save_at = None;
+            s.save();
+        }
+        let accounts = s.accounts();
+        let changed = last.as_ref() != Some(&accounts);
+        if changed {
+            *last = Some(accounts);
+        }
+        let fg_is_game = fg.is_some_and(|f| s.windows.iter().any(|w| w.id == f.id));
+        let want = !s.hotkeys_suspended
+            && !s.hotkeys_paused
+            && match s.config.hotkey_scope {
+                HotkeyScope::Always => true,
+                HotkeyScope::DofusFocused => fg_is_game,
+            };
+        let retry = want && !s.hotkey_errors.is_empty() && tick.is_multiple_of(RETRY_EVERY);
+        let overlay_want = s.config.show_overlay && !s.windows.is_empty();
+        (
+            changed,
+            want,
+            want != s.hotkeys_active || s.hotkeys_dirty || retry,
+            overlay_want,
+        )
+    };
+    if need_apply {
+        hotkeys::apply(app, want);
+    }
+    if changed {
+        state::emit_snapshot(app);
+    }
+    if overlay_want != *overlay_visible {
+        overlay::set_visible(app, overlay_want);
+        *overlay_visible = overlay_want;
+    }
 }

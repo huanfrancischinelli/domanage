@@ -13,5 +13,7 @@ pub fn apply(app: &AppHandle, enabled: bool) -> AppResult<()> {
         return Ok(());
     }
     let res = if enabled { al.enable() } else { al.disable() };
-    res.map_err(|e| AppError::Autostart { detail: e.to_string() })
+    res.map_err(|e| AppError::Autostart {
+        detail: e.to_string(),
+    })
 }

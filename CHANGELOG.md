@@ -4,6 +4,20 @@ All notable changes to this project. The format is based on [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Security
+- The app no longer sends any synthetic keystroke: the "Alt tap" fallback used to force a window to the front was removed. Switching relies only on window focus APIs.
+- Strict Content Security Policy for the interface, and the windows only get the permissions they use (events and their own window).
+- Release workflow: third-party actions pinned to exact commits; checkout without stored credentials.
+
+### Fixed
+- Settings are written atomically, so a crash or power loss can no longer leave a half-written file. An unreadable settings file is kept as `config.json.bad` instead of being overwritten.
+- The floating bar comes back to the top of the screen if it was saved on a monitor that is no longer connected.
+- An unexpected error in the background loop no longer stops hotkeys and the floating bar for the rest of the session.
+- Out-of-range values in the settings file (overlay opacity, initiative) are ignored.
+
+### Added
+- Continuous integration: tests and type checks run on every pull request.
+
 ## [0.4.0] - 2026-12-06
 
 ### Added

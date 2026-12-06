@@ -33,7 +33,7 @@ export function setLocale(l: Locale) {
 
 /** "auto" → system language (if supported), otherwise English. */
 export function resolveLocale(preference: string): Locale {
-  const known = (c: string): c is Locale => c in MESSAGES;
+  const known = (c: string): c is Locale => Object.hasOwn(MESSAGES, c);
   if (known(preference)) return preference;
   for (const tag of navigator.languages ?? [navigator.language]) {
     const base = tag.slice(0, 2).toLowerCase();

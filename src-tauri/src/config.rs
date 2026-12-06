@@ -82,13 +82,25 @@ pub fn load(path: &Path, legacy: Option<&Path>) -> Config {
             let _ = fs::copy(old, path);
         }
     }
-    let mut config: Config = fs::read_to_string(path)
-        .ok()
-        .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default();
+    let mut config: Config = match fs::read_to_string(path) {
+        Ok(text) => serde_json::from_str(&text).unwrap_or_else(|e| {
+            // Keep the unreadable file aside instead of overwriting it later.
+            eprintln!("config is unreadable ({e}); starting with defaults");
+            let _ = fs::copy(path, path.with_extension("json.bad"));
+            Config::default()
+        }),
+        Err(_) => Config::default(),
+    };
     // Older versions could save pre-login titles ("Dofus 3.x") as characters.
     config.order.retain(|k| crate::state::is_character_name(k));
-    config.initiative.retain(|k, _| crate::state::is_character_name(k));
+    config
+        .initiative
+        .retain(|k, _| crate::state::is_character_name(k));
+    config.overlay_opacity = if config.overlay_opacity.is_finite() {
+        config.overlay_opacity.clamp(0.3, 1.0)
+    } else {
+        0.92
+    };
     config
 }
 
@@ -96,12 +108,41 @@ pub fn save(path: &Path, config: &Config) {
     if let Some(dir) = path.parent() {
         let _ = fs::create_dir_all(dir);
     }
-    match serde_json::to_string_pretty(config) {
-        Ok(json) => {
-            if let Err(e) = fs::write(path, json) {
-                eprintln!("failed to save config: {e}");
-            }
-        }
-        Err(e) => eprintln!("failed to serialize config: {e}"),
+    let json = match serde_json::to_string_pretty(config) {
+        Ok(json) => json,
+        Err(e) => return eprintln!("failed to serialize config: {e}"),
+    };
+    // Write to a temporary file and rename it over the old one, so a crash or
+    // power loss mid-write never leaves a half-written config.
+    let tmp = path.with_extension("json.tmp");
+    let res = fs::write(&tmp, json).and_then(|()| fs::rename(&tmp, path));
+    if let Err(e) = res {
+        eprintln!("failed to save config: {e}");
+        let _ = fs::remove_file(&tmp);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn saves_and_loads_atomically() {
+        let dir = std::env::temp_dir().join(format!("domanage-test-{}", std::process::id()));
+        let path = dir.join("config.json");
+        let c = Config {
+            order: vec!["Someone".into(), "Dofus 3.1 - Release".into()],
+            ..Default::default()
+        };
+        save(&path, &c);
+        assert!(!path.with_extension("json.tmp").exists());
+        let loaded = load(&path, None);
+        assert_eq!(loaded.order, vec!["Someone".to_string()]);
+
+        fs::write(&path, "{ not json").unwrap();
+        let fallback = load(&path, None);
+        assert_eq!(fallback.order, Vec::<String>::new());
+        assert!(path.with_extension("json.bad").exists());
+        let _ = fs::remove_dir_all(&dir);
     }
 }

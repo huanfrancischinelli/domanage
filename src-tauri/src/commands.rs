@@ -10,7 +10,7 @@ pub const LANGUAGES: [&str; 6] = ["fr", "en", "es", "pt", "de", "it"];
 
 #[tauri::command]
 pub fn get_snapshot(state: State<AppState>) -> Snapshot {
-    state.0.lock().unwrap().snapshot()
+    state.lock().snapshot()
 }
 
 #[tauri::command]
@@ -22,9 +22,19 @@ pub fn focus_account(app: AppHandle, id: u64) -> bool {
 #[tauri::command]
 pub fn set_order(app: AppHandle, state: State<AppState>, keys: Vec<String>) {
     {
-        let mut s = state.0.lock().unwrap();
-        let rest: Vec<String> = s.config.order.iter().filter(|k| !keys.contains(k)).cloned().collect();
-        s.config.order = keys.into_iter().filter(|k| !k.starts_with("pid:")).chain(rest).collect();
+        let mut s = state.lock();
+        let rest: Vec<String> = s
+            .config
+            .order
+            .iter()
+            .filter(|k| !keys.contains(k))
+            .cloned()
+            .collect();
+        s.config.order = keys
+            .into_iter()
+            .filter(|k| !k.starts_with("pid:"))
+            .chain(rest)
+            .collect();
         s.save();
     }
     state::emit_snapshot(&app);
@@ -33,8 +43,11 @@ pub fn set_order(app: AppHandle, state: State<AppState>, keys: Vec<String>) {
 #[tauri::command]
 pub fn set_initiative(app: AppHandle, state: State<AppState>, key: String, value: Option<u32>) {
     {
-        let mut s = state.0.lock().unwrap();
-        match value {
+        let mut s = state.lock();
+        if !state::is_character_name(&key) {
+            return;
+        }
+        match value.filter(|v| *v <= 100_000) {
             Some(v) => s.config.initiative.insert(key, v),
             None => s.config.initiative.remove(&key),
         };
@@ -46,12 +59,22 @@ pub fn set_initiative(app: AppHandle, state: State<AppState>, key: String, value
 #[tauri::command]
 pub fn set_sort_mode(app: AppHandle, state: State<AppState>, mode: SortMode) {
     {
-        let mut s = state.0.lock().unwrap();
+        let mut s = state.lock();
         // When leaving initiative mode, the order on screen becomes the new manual order.
         if s.config.sort_mode == SortMode::Initiative && mode != SortMode::Initiative {
             let shown: Vec<String> = s.accounts().into_iter().map(|a| a.key).collect();
-            let rest: Vec<String> = s.config.order.iter().filter(|k| !shown.contains(k)).cloned().collect();
-            s.config.order = shown.into_iter().filter(|k| !k.starts_with("pid:")).chain(rest).collect();
+            let rest: Vec<String> = s
+                .config
+                .order
+                .iter()
+                .filter(|k| !shown.contains(k))
+                .cloned()
+                .collect();
+            s.config.order = shown
+                .into_iter()
+                .filter(|k| !k.starts_with("pid:"))
+                .chain(rest)
+                .collect();
         }
         s.config.sort_mode = mode;
         s.save();
@@ -64,7 +87,7 @@ pub fn set_sort_mode(app: AppHandle, state: State<AppState>, mode: SortMode) {
 #[tauri::command]
 pub fn set_language(app: AppHandle, state: State<AppState>, language: String, resolved: String) {
     {
-        let mut s = state.0.lock().unwrap();
+        let mut s = state.lock();
         if language == "auto" || LANGUAGES.contains(&language.as_str()) {
             s.config.language = language;
         }
@@ -92,11 +115,19 @@ pub struct Settings {
 }
 
 #[tauri::command]
-pub fn update_settings(app: AppHandle, state: State<AppState>, settings: Settings) -> AppResult<()> {
+pub fn update_settings(
+    app: AppHandle,
+    state: State<AppState>,
+    settings: Settings,
+) -> AppResult<()> {
     {
-        let mut s = state.0.lock().unwrap();
+        let mut s = state.lock();
         let mut cfg = s.config.clone();
-        cfg.slot_hotkeys = settings.slot_hotkeys.into_iter().map(|h| h.trim().to_string()).collect();
+        cfg.slot_hotkeys = settings
+            .slot_hotkeys
+            .into_iter()
+            .map(|h| h.trim().to_string())
+            .collect();
         cfg.next_hotkey = settings.next_hotkey.trim().to_string();
         cfg.prev_hotkey = settings.prev_hotkey.trim().to_string();
         cfg.hotkey_scope = settings.hotkey_scope;
@@ -127,7 +158,7 @@ pub fn update_settings(app: AppHandle, state: State<AppState>, settings: Setting
 #[tauri::command]
 pub fn set_overlay_visible(app: AppHandle, state: State<AppState>, visible: bool) {
     {
-        let mut s = state.0.lock().unwrap();
+        let mut s = state.lock();
         s.config.show_overlay = visible;
         s.save();
     }
@@ -137,7 +168,7 @@ pub fn set_overlay_visible(app: AppHandle, state: State<AppState>, visible: bool
 #[tauri::command]
 pub fn reset_overlay_position(app: AppHandle, state: State<AppState>) {
     {
-        let mut s = state.0.lock().unwrap();
+        let mut s = state.lock();
         s.config.overlay_position = None;
         s.save();
     }
@@ -153,7 +184,7 @@ pub fn set_hotkeys_paused(app: AppHandle, paused: bool) {
 /// Suspends the hotkeys while the UI records a new key.
 #[tauri::command]
 pub fn suspend_hotkeys(state: State<AppState>, suspend: bool) {
-    let mut s = state.0.lock().unwrap();
+    let mut s = state.lock();
     s.hotkeys_suspended = suspend;
     s.hotkeys_dirty = true;
 }

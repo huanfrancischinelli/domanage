@@ -1,9 +1,9 @@
 mod autostart;
 mod commands;
-mod error;
-mod i18n;
 mod config;
+mod error;
 mod hotkeys;
+mod i18n;
 mod overlay;
 mod platform;
 mod portable;
@@ -46,8 +46,17 @@ pub fn run() {
             };
             let path = data_dir.join("config.json");
             // Before the rename the app used another identifier: migrate its config.
-            let legacy = data_dir.parent().map(|p| p.join(LEGACY_ID).join("config.json"));
-            let config = config::load(&path, if portable.is_some() { None } else { legacy.as_deref() });
+            let legacy = data_dir
+                .parent()
+                .map(|p| p.join(LEGACY_ID).join("config.json"));
+            let config = config::load(
+                &path,
+                if portable.is_some() {
+                    None
+                } else {
+                    legacy.as_deref()
+                },
+            );
             let launch_at_login = config.launch_at_login;
             app.manage(state::AppState::new(config, path, portable.is_some()));
 
@@ -81,7 +90,7 @@ pub fn run() {
             }
             WindowEvent::Moved(pos) if window.label() == overlay::LABEL && pos.x > -30000 => {
                 let st = window.state::<state::AppState>();
-                let mut s = st.0.lock().unwrap();
+                let mut s = st.lock();
                 s.config.overlay_position = Some((pos.x, pos.y));
                 s.overlay_save_at = Some(Instant::now() + Duration::from_secs(1));
             }
