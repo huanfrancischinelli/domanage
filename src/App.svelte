@@ -1,0 +1,401 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { api, prettyHotkey, type Account, type Snapshot, type SortMode } from "./lib/api";
+  import Settings from "./lib/Settings.svelte";
+
+  let snap = $state<Snapshot | null>(null);
+  let showSettings = $state(false);
+  let dragKey = $state<string | null>(null);
+  let overKey = $state<string | null>(null);
+
+  onMount(() => {
+    api.snapshot().then((s) => (snap = s));
+    const un = api.onSnapshot((s) => (snap = s));
+    return () => {
+      un.then((f) => f());
+    };
+  });
+
+  const MODES: { id: SortMode; label: string }[] = [
+    { id: "manual", label: "Manual" },
+    { id: "initiative", label: "Iniciativa" },
+    { id: "combat", label: "Combate" },
+  ];
+
+  let mode = $derived(snap?.config.sortMode ?? "manual");
+  let canDrag = $derived(mode !== "initiative");
+
+  function modeHint(m: SortMode, turnDetection: boolean): string {
+    if (m === "manual") return "Arraste as contas para definir a ordem.";
+    if (m === "initiative") return "Ordenado pela iniciativa informada, da maior para a menor.";
+    return turnDetection
+      ? "A ordem é aprendida sozinha pela sequência de turnos no combate. Você ainda pode arrastar."
+      : "Aprendizado pelo combate ainda não disponível neste sistema.";
+  }
+
+  function drop(target: Account) {
+    if (!snap || !dragKey || dragKey === target.key) return;
+    const keys = snap.accounts.map((a) => a.key);
+    const from = keys.indexOf(dragKey);
+    keys.splice(from, 1);
+    keys.splice(keys.indexOf(target.key) + (from <= keys.indexOf(target.key) ? 1 : 0), 0, dragKey);
+    api.setOrder(keys);
+  }
+
+  function setInitiative(a: Account, raw: string) {
+    const n = parseInt(raw, 10);
+    api.setInitiative(a.key, Number.isFinite(n) && n >= 0 ? n : null);
+  }
+</script>
+
+<main>
+  <header>
+    <h1>Contas</h1>
+    <button
+      type="button"
+      class="ghost icon"
+      aria-label="Configurações"
+      aria-pressed={showSettings}
+      onclick={() => (showSettings = !showSettings)}
+    >
+      ⚙
+    </button>
+  </header>
+
+  {#if !snap}
+    <p class="muted">Carregando…</p>
+  {:else if showSettings}
+    <Settings
+      config={snap.config}
+      turnDetection={snap.capabilities.turnDetection}
+      onclose={() => (showSettings = false)}
+    />
+  {:else}
+    <div class="modes" role="radiogroup" aria-label="Ordenação">
+      {#each MODES as m}
+        <button
+          type="button"
+          role="radio"
+          aria-checked={mode === m.id}
+          class:active={mode === m.id}
+          onclick={() => api.setSortMode(m.id)}
+        >
+          {m.label}
+        </button>
+      {/each}
+    </div>
+    <p class="hint">{modeHint(mode, snap.capabilities.turnDetection)}</p>
+
+    {#if snap.accounts.length === 0}
+      <div class="empty">
+        <p><strong>Nenhuma janela do Dofus encontrada.</strong></p>
+        <p class="muted">
+          Abra os clientes do jogo; eles aparecem aqui sozinhos. Se não aparecerem, confira o
+          nome do processo nas configurações (atual: {snap.config.processNames.join(", ")}).
+        </p>
+      </div>
+    {:else}
+      <ul class="list">
+        {#each snap.accounts as a (a.id)}
+          <li
+            class:focused={a.focused}
+            class:turn={a.turn}
+            class:over={overKey === a.key && dragKey !== a.key}
+            class:dragging={dragKey === a.key}
+            draggable={canDrag}
+            ondragstart={() => (dragKey = a.key)}
+            ondragend={() => ((dragKey = null), (overKey = null))}
+            ondragover={(e) => {
+              if (!canDrag) return;
+              e.preventDefault();
+              overKey = a.key;
+            }}
+            ondrop={(e) => {
+              e.preventDefault();
+              drop(a);
+              dragKey = overKey = null;
+            }}
+          >
+            {#if canDrag}<span class="grip" aria-hidden="true">⋮⋮</span>{/if}
+            <button type="button" class="slot" title="Focar esta conta" onclick={() => api.focus(a.id)}>
+              <kbd>{prettyHotkey(a.hotkey)}</kbd>
+              <span class="who">
+                <span class="name">
+                  {a.character ?? "Conectando…"}
+                  {#if a.turn}<span class="badge">vez</span>{/if}
+                </span>
+                <span class="class">{a.class ?? (a.character ? "" : a.title)}</span>
+              </span>
+            </button>
+            {#if a.character}
+              <label class="ini" title="Iniciativa">
+                <span aria-hidden="true">⚡</span>
+                <input
+                  type="number"
+                  min="0"
+                  placeholder="—"
+                  aria-label={`Iniciativa de ${a.character}`}
+                  value={a.initiative ?? ""}
+                  onchange={(e) => setInitiative(a, e.currentTarget.value)}
+                />
+              </label>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    {/if}
+
+    {#if snap.hotkeys.errors.length > 0 && !snap.hotkeys.paused}
+      <p class="warn" role="alert">
+        Não foi possível reservar {snap.hotkeys.errors.map(prettyHotkey).join(", ")}: outro programa
+        já usa essa tecla. Feche esse programa ou escolha outro atalho nas configurações.
+      </p>
+    {/if}
+
+    <footer>
+      <div class="status" class:paused={snap.hotkeys.paused}>
+        <span class="dot" aria-hidden="true"></span>
+        <span>
+          {#if snap.hotkeys.paused}
+            Atalhos pausados: as teclas funcionam normalmente nos outros programas.
+          {:else if snap.config.hotkeyScope === "always"}
+            Atalhos ativos e exclusivos do organizador.
+          {:else}
+            Atalhos ativos enquanto uma janela do Dofus estiver em foco.
+          {/if}
+        </span>
+        <button
+          type="button"
+          class="ghost small"
+          onclick={() => api.setHotkeysPaused(!snap!.hotkeys.paused)}
+        >
+          {snap.hotkeys.paused ? "Retomar" : "Pausar"}
+        </button>
+      </div>
+      <div class="links">
+        <button type="button" class="link" onclick={() => api.setOverlayVisible(!snap!.config.showOverlay)}>
+          {snap.config.showOverlay ? "Ocultar barra flutuante" : "Mostrar barra flutuante"}
+        </button>
+        <span class="muted">Fechar esta janela mantém o app na bandeja.</span>
+      </div>
+    </footer>
+  {/if}
+</main>
+
+<style>
+  main {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px 16px;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  h1 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+  }
+  .icon {
+    font-size: 16px;
+    padding: 4px 9px;
+  }
+  .modes {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    padding: 3px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .modes button {
+    padding: 6px 0;
+    font: inherit;
+    color: var(--muted);
+    background: none;
+    border: 0;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .modes button.active {
+    color: var(--text);
+    background: var(--accent-soft);
+  }
+  .hint {
+    margin: 0;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  li.focused {
+    border-color: var(--accent);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+  li.turn {
+    border-color: var(--gold);
+    animation: turn-pulse 1.4s ease-in-out infinite;
+  }
+  .badge {
+    margin-left: 6px;
+    padding: 1px 6px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #1d1704;
+    background: var(--gold);
+    border-radius: 999px;
+    vertical-align: 2px;
+  }
+  li.over {
+    border-color: var(--gold);
+  }
+  li.dragging {
+    opacity: 0.4;
+  }
+  .grip {
+    color: var(--muted);
+    cursor: grab;
+    letter-spacing: -3px;
+  }
+  .slot {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 2px;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  kbd {
+    min-width: 34px;
+    padding: 3px 6px;
+    font-family: var(--mono);
+    font-size: 12px;
+    text-align: center;
+    color: var(--gold);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+  }
+  .who {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .name {
+    font-weight: 600;
+  }
+  .class {
+    overflow: hidden;
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .ini {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--muted);
+  }
+  .ini input {
+    width: 64px;
+    padding: 4px 6px;
+    font: inherit;
+    color: var(--text);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+  }
+  .empty {
+    padding: 18px;
+    text-align: center;
+    background: var(--surface);
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+  }
+  .empty p {
+    margin: 4px 0;
+  }
+  footer {
+    margin-top: 4px;
+    font-size: 12px;
+  }
+  .links {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .link {
+    padding: 0;
+    font: inherit;
+    color: var(--accent);
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  .link:hover {
+    text-decoration: underline;
+  }
+  .status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .status > span:nth-child(2) {
+    flex: 1;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    flex: none;
+    background: var(--accent);
+    border-radius: 50%;
+  }
+  .status.paused .dot {
+    background: var(--gold);
+  }
+  .small {
+    padding: 3px 10px;
+    font-size: 12px;
+  }
+  .warn {
+    margin: 0;
+    padding: 8px 10px;
+    font-size: 12px;
+    color: #ffe3b0;
+    background: #4a3a1a;
+    border-radius: 6px;
+  }
+</style>

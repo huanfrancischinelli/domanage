@@ -1,0 +1,82 @@
+:root {
+  --bg: #121815;
+  --surface: #1a2320;
+  --surface-2: #222d29;
+  --border: #2e3b36;
+  --text: #e8eee9;
+  --muted: #8fa198;
+  --accent: #3fa877;
+  --accent-soft: #2a5a45;
+  --gold: #f0d68c;
+  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: dark;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--bg);
+}
+
+body {
+  margin: 0;
+  user-select: none;
+}
+
+/* Barra flutuante: janela transparente, só o conteúdo aparece. */
+:root.overlay,
+:root.overlay body {
+  background: transparent;
+  overflow: hidden;
+}
+
+@keyframes turn-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(240 214 140 / 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgb(240 214 140 / 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+  }
+}
+
+.muted {
+  color: var(--muted);
+}
+
+button.ghost,
+button.primary {
+  padding: 6px 14px;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #08130e;
+  font-weight: 600;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+
+input[type="number"]::-webkit-inner-spin-button {
+  display: none;
+}
