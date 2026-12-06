@@ -1,6 +1,6 @@
 [package]
 name = "domanage"
-version = "0.4.0"
+version = "0.4.1"
 description = "Multi-account organizer for Dofus 3"
 edition = "2021"
 

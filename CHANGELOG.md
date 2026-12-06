@@ -4,6 +4,8 @@ All notable changes to this project. The format is based on [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-06
+
 ### Security
 - The app no longer sends any synthetic keystroke: the "Alt tap" fallback used to force a window to the front was removed. Switching relies only on window focus APIs.
 - Strict Content Security Policy for the interface, and the windows only get the permissions they use (events and their own window).
