@@ -1,0 +1,69 @@
+# Gera a Release a cada tag v* (criada por `npm run release x.y.z`).
+# Anexa o instalador e o .zip portátil do Windows.
+# O macOS entra aqui quando a versão do Mac estiver pronta.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag já existente para (re)gerar a Release, ex.: v0.3.0"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Conferir versão da tag
+        shell: bash
+        run: |
+          v=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          if [ "v$v" != "$TAG" ]; then
+            echo "::error::A tag $TAG não bate com a versão $v do tauri.conf.json"
+            exit 1
+          fi
+
+      - run: npm ci
+
+      - name: Build
+        run: npm run tauri build
+
+      - name: Empacotar instalador e portátil
+        run: npm run package:win
+
+      - name: Publicar Release
+        shell: bash
+        run: |
+          node scripts/release-notes.mjs "$TAG" > notes.md
+          v="${TAG#v}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release/* --clobber
+          else
+            gh release create "$TAG" release/* --title "Organizador de Contas $v" --notes-file notes.md
+          fi

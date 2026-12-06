@@ -58,17 +58,48 @@ cd src-tauri && cargo test
 
 O build de cada sistema precisa ser feito nele: o `.exe` no Windows e o `.dmg`/`.app` no Mac.
 
-### Executável e instalador
+### Instalador e versão portátil
 
-`npm run tauri build` gera:
+Para gerar localmente (no Windows):
 
-| Sistema | Arquivo | Para quê |
-|---|---|---|
-| Windows | `src-tauri/target/release/Organizador de Contas.exe` | Executável portátil: um arquivo só, roda sem instalar (precisa do WebView2, que já vem no Windows 11) |
-| Windows | `src-tauri/target/release/bundle/nsis/Organizador de Contas_<versão>_x64-setup.exe` | Instalador em português: atalho no menu Iniciar e desinstalador, sem pedir administrador |
-| macOS | `src-tauri/target/release/bundle/dmg/*.dmg` e `bundle/macos/*.app` | App para arrastar até Aplicativos |
+```bash
+npm run tauri build    # compila o .exe e o instalador
+npm run package:win    # junta os dois arquivos finais em release/
+```
+
+| Arquivo | Para quê |
+|---|---|
+| `Organizador-de-Contas_<versão>_x64-setup.exe` | **Instalador** em português: atalho no menu Iniciar e desinstalador, sem pedir administrador. A configuração fica em `%APPDATA%`. |
+| `Organizador-de-Contas_<versão>_x64-portable.zip` | **Portátil**: descompacte em qualquer pasta (ou pendrive) e rode o `.exe`. A configuração e o cache ficam na pasta `dados` ao lado dele. |
+
+As duas versões usam **o mesmo executável**. O que ativa o modo portátil é o arquivo `portable.txt` ao lado do `.exe`: sem ele, o app usa a configuração da versão instalada. Instalada e portátil não rodam ao mesmo tempo, porque o app é de instância única.
+
+No macOS, `npm run tauri build` gera o `.dmg` e o `.app` em `src-tauri/target/release/bundle/`.
 
 O app não tem assinatura de código. Na primeira execução, o Windows SmartScreen pode avisar ("Mais informações" → "Executar assim mesmo"). No macOS, o Gatekeeper pede para abrir pelo menu de contexto (botão direito → Abrir).
+
+## Versões e releases
+
+O fluxo do projeto:
+
+- **Branch `main`**: sempre funcionando. Mudanças maiores são feitas em uma branch (`feat/nome`) e entram na `main` por pull request.
+- **Versões em [SemVer](https://semver.org/lang/pt-BR/)**: correção `0.3.1`, nova função `0.4.0`, mudança incompatível `1.0.0`. Cada versão tem uma tag `v0.3.0`.
+- **`CHANGELOG.md`**: toda mudança relevante entra na seção **`## [Não lançado]`** assim que é feita. Esse texto vira a descrição da Release.
+
+Para lançar uma versão:
+
+```bash
+npm run release 0.3.0 -- --push
+```
+
+O comando:
+
+1. confere que não há mudanças pendentes e que a seção "Não lançado" tem conteúdo;
+2. atualiza a versão em `package.json`, `tauri.conf.json` e `Cargo.toml`;
+3. transforma "Não lançado" em `## [0.3.0] - data` e cria uma seção nova vazia;
+4. faz o commit "Versão 0.3.0", cria a tag `v0.3.0` e envia tudo (`--push`).
+
+Quando a tag chega ao GitHub, o workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) compila no Windows e publica a **Release** com o instalador e o `.zip` portátil. Ele leva cerca de 10 minutos, e as versões ficam na aba **Releases** do repositório. Para refazer os arquivos de uma tag existente, rode o workflow manualmente em Actions → Release → *Run workflow*.
 
 ### Identidade visual
 
@@ -88,7 +119,11 @@ O script gera:
 ## Estrutura
 
 ```
+.github/workflows/        Release automática a cada tag v*
+CHANGELOG.md              Mudanças por versão
 scripts/brand.mjs         Gera ícones, logo e imagens do instalador
+scripts/release.mjs       Prepara uma versão (versão, changelog, commit e tag)
+scripts/package-windows.ps1  Monta instalador e .zip portátil em release/
 branding/                 Fontes (SVG) e prévias da identidade visual
 src/                      Interface (Svelte)
   App.svelte              Janela principal: lista, ordenação, status
@@ -110,6 +145,7 @@ src-tauri/src/            Backend (Rust)
 
 A configuração fica em:
 
+- **Portátil**: `dados\config.json`, ao lado do executável
 - **Windows**: `%APPDATA%\dev.local.organizador-contas\config.json`
 - **macOS**: `~/Library/Application Support/dev.local.organizador-contas/config.json`
 

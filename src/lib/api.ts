@@ -37,7 +37,7 @@ export interface Account {
 export interface Snapshot {
   accounts: Account[];
   config: Config;
-  capabilities: { os: string; turnDetection: boolean };
+  capabilities: { os: string; turnDetection: boolean; portable: boolean; configPath: string };
   hotkeys: { paused: boolean; errors: string[] };
 }
 

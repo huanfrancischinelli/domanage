@@ -65,6 +65,8 @@ pub struct AccountView {
 pub struct Capabilities {
     pub os: &'static str,
     pub turn_detection: bool,
+    pub portable: bool,
+    pub config_path: String,
 }
 
 #[derive(Clone, Serialize)]
@@ -108,6 +110,7 @@ pub struct Inner {
     pub hotkeys_paused: bool,
     pub hotkey_errors: Vec<String>,
     pub turn_detection: bool,
+    pub portable: bool,
     /// Conta da vez (janela que pediu atenção por último) e quando.
     pub turn: Option<(u64, Instant)>,
     /// Salvar a posição da barra quando ela parar de se mover.
@@ -117,7 +120,7 @@ pub struct Inner {
 pub struct AppState(pub Mutex<Inner>);
 
 impl AppState {
-    pub fn new(config: Config, config_path: PathBuf) -> Self {
+    pub fn new(config: Config, config_path: PathBuf, portable: bool) -> Self {
         Self(Mutex::new(Inner {
             config,
             config_path,
@@ -131,6 +134,7 @@ impl AppState {
             hotkeys_paused: false,
             hotkey_errors: Vec::new(),
             turn_detection: false,
+            portable,
             turn: None,
             overlay_save_at: None,
         }))
@@ -187,6 +191,8 @@ impl Inner {
             capabilities: Capabilities {
                 os: std::env::consts::OS,
                 turn_detection: self.turn_detection,
+                portable: self.portable,
+                config_path: self.config_path.display().to_string(),
             },
             hotkeys: HotkeyStatus {
                 paused: self.hotkeys_paused,

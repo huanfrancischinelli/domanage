@@ -4,13 +4,14 @@ mod config;
 mod hotkeys;
 mod overlay;
 mod platform;
+mod portable;
 mod state;
 mod tray;
 mod turns;
 mod watcher;
 
 use std::time::{Duration, Instant};
-use tauri::{Manager, WindowEvent};
+use tauri::{Manager, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_global_shortcut::ShortcutState;
 
 pub fn run() {
@@ -33,10 +34,25 @@ pub fn run() {
             Some(vec![autostart::MINIMIZED_ARG]),
         ))
         .setup(|app| {
-            let path = app.path().app_config_dir()?.join("config.json");
+            let portable = portable::data_dir();
+            let data_dir = match &portable {
+                Some(dir) => dir.clone(),
+                None => app.path().app_config_dir()?,
+            };
+            let path = data_dir.join("config.json");
             let config = config::load(&path);
             let launch_at_login = config.launch_at_login;
-            app.manage(state::AppState::new(config, path));
+            app.manage(state::AppState::new(config, path, portable.is_some()));
+
+            // As janelas são criadas aqui (e não pelo tauri.conf.json) para que,
+            // no modo portátil, o cache do WebView também fique na pasta dados/.
+            for cfg in app.config().app.windows.clone() {
+                let mut builder = WebviewWindowBuilder::from_config(app.handle(), &cfg)?;
+                if let Some(dir) = &portable {
+                    builder = builder.data_directory(dir.join("webview"));
+                }
+                builder.build()?;
+            }
             if let Err(e) = autostart::apply(app.handle(), launch_at_login) {
                 eprintln!("{e}");
             }

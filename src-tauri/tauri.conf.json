@@ -19,7 +19,8 @@
         "minWidth": 340,
         "minHeight": 420,
         "dragDropEnabled": false,
-        "visible": false
+        "visible": false,
+        "create": false
       },
       {
         "label": "overlay",
@@ -34,7 +35,8 @@
         "skipTaskbar": true,
         "resizable": false,
         "focus": false,
-        "dragDropEnabled": false
+        "dragDropEnabled": false,
+        "create": false
       }
     ],
     "security": {

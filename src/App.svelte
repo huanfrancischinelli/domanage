@@ -72,6 +72,8 @@
     <Settings
       config={snap.config}
       turnDetection={snap.capabilities.turnDetection}
+      portable={snap.capabilities.portable}
+      configPath={snap.capabilities.configPath}
       onclose={() => (showSettings = false)}
     />
   {:else}

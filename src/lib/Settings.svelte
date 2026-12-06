@@ -6,8 +6,16 @@
   let {
     config,
     turnDetection,
+    portable,
+    configPath,
     onclose,
-  }: { config: Config; turnDetection: boolean; onclose: () => void } = $props();
+  }: {
+    config: Config;
+    turnDetection: boolean;
+    portable: boolean;
+    configPath: string;
+    onclose: () => void;
+  } = $props();
 
   // Cópia local editável; só vai para o backend ao salvar.
   const initial: Settings = untrack(() => ({
@@ -125,6 +133,10 @@
     <input type="text" bind:value={processText} spellcheck="false" />
   </label>
 
+  <p class="hint">
+    {portable ? "Modo portátil. " : ""}Configuração salva em <code>{configPath}</code>
+  </p>
+
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
   <div class="actions">
@@ -190,6 +202,12 @@
   }
   input[type="range"] {
     accent-color: var(--accent);
+  }
+  code {
+    font-family: var(--mono);
+    font-size: 11px;
+    word-break: break-all;
+    user-select: text;
   }
   .hint {
     margin: 0;
