@@ -1,8 +1,9 @@
-// Prepara uma versão nova: atualiza a versão nos 3 arquivos, fecha a seção
-// "Não lançado" do CHANGELOG, faz o commit e cria a tag.
+// Prepares a new version: bumps the version in package.json, tauri.conf.json
+// and Cargo.toml, closes the "Unreleased" section of the CHANGELOG, commits
+// and tags.
 //
-// Uso:  npm run release 0.3.0          (depois: git push --follow-tags)
-//       npm run release 0.3.0 -- --push
+// Usage:  npm run release 0.4.0              (then: git push --follow-tags)
+//         npm run release 0.4.0 -- --push
 import { execSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -13,23 +14,20 @@ const fail = (msg) => {
 };
 const run = (cmd, opts = {}) => execSync(cmd, { stdio: "inherit", ...opts });
 
-if (!/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(version ?? "")) fail("informe a versão, ex.: npm run release 0.3.0");
+if (!/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(version ?? "")) fail("give the version, e.g. npm run release 0.4.0");
 const tag = `v${version}`;
 
-if (execSync("git status --porcelain").toString().trim()) fail("há mudanças não commitadas");
-if (execSync(`git tag -l ${tag}`).toString().trim()) fail(`a tag ${tag} já existe`);
+if (execSync("git status --porcelain").toString().trim()) fail("there are uncommitted changes");
+if (execSync("git branch --show-current").toString().trim() !== "main") fail("releases are made from main");
+if (execSync(`git tag -l ${tag}`).toString().trim()) fail(`tag ${tag} already exists`);
 
-// CHANGELOG: "## [Não lançado]" vira "## [x.y.z] - data" e ganha uma seção nova vazia.
+// CHANGELOG: "## [Unreleased]" becomes "## [x.y.z] - date" and a new empty section is added.
 const changelog = readFileSync("CHANGELOG.md", "utf8");
-const m = changelog.match(/## \[Não lançado\]\n([\s\S]*?)(?=\n## \[|$)/);
-if (!m || !m[1].trim()) fail('escreva as mudanças em "## [Não lançado]" no CHANGELOG.md');
+const m = changelog.match(/## \[Unreleased\]\n([\s\S]*?)(?=\n## \[|$)/);
+if (!m || !m[1].trim()) fail('describe the changes under "## [Unreleased]" in CHANGELOG.md');
 const today = new Date().toISOString().slice(0, 10);
-writeFileSync(
-  "CHANGELOG.md",
-  changelog.replace("## [Não lançado]\n", `## [Não lançado]\n\n## [${version}] - ${today}\n`),
-);
+writeFileSync("CHANGELOG.md", changelog.replace("## [Unreleased]\n", `## [Unreleased]\n\n## [${version}] - ${today}\n`));
 
-// Versão em package.json, tauri.conf.json e Cargo.toml.
 const setJson = (file, fn) => {
   const data = JSON.parse(readFileSync(file, "utf8"));
   fn(data);
@@ -46,13 +44,13 @@ writeFileSync("src-tauri/Cargo.toml", cargo.replace(/^version = ".*"$/m, `versio
 run("cargo update --workspace --offline", { cwd: "src-tauri", stdio: "ignore" });
 
 run("git add -A");
-run(`git commit -q -m "Versão ${version}"`);
-run(`git tag -a ${tag} -m "Versão ${version}"`);
-console.log(`✓ versão ${version} pronta (tag ${tag}).`);
+run(`git commit -q -m "Release ${version}"`);
+run(`git tag -a ${tag} -m "Release ${version}"`);
+console.log(`✓ version ${version} ready (tag ${tag}).`);
 
 if (flags.includes("--push")) {
   run("git push --follow-tags");
-  console.log("✓ enviado; o GitHub Actions vai gerar a Release.");
+  console.log("✓ pushed; GitHub Actions will build the release.");
 } else {
-  console.log("  Para publicar: git push --follow-tags");
+  console.log("  To publish: git push --follow-tags");
 }

@@ -1,5 +1,7 @@
 mod autostart;
 mod commands;
+mod error;
+mod i18n;
 mod config;
 mod hotkeys;
 mod overlay;
@@ -14,9 +16,12 @@ use std::time::{Duration, Instant};
 use tauri::{Manager, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_global_shortcut::ShortcutState;
 
+/// Identifier used before the app was renamed to Domanage.
+const LEGACY_ID: &str = "dev.local.organizador-contas";
+
 pub fn run() {
     tauri::Builder::default()
-        // Precisa ser o primeiro plugin: uma segunda cópia só mostra a janela da primeira.
+        // Must be the first plugin: a second copy only brings up the first one's window.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             tray::show_main(app);
         }))
@@ -40,12 +45,14 @@ pub fn run() {
                 None => app.path().app_config_dir()?,
             };
             let path = data_dir.join("config.json");
-            let config = config::load(&path);
+            // Before the rename the app used another identifier: migrate its config.
+            let legacy = data_dir.parent().map(|p| p.join(LEGACY_ID).join("config.json"));
+            let config = config::load(&path, if portable.is_some() { None } else { legacy.as_deref() });
             let launch_at_login = config.launch_at_login;
             app.manage(state::AppState::new(config, path, portable.is_some()));
 
-            // As janelas são criadas aqui (e não pelo tauri.conf.json) para que,
-            // no modo portátil, o cache do WebView também fique na pasta dados/.
+            // Windows are created here (not by tauri.conf.json) so that, in
+            // portable mode, the WebView cache also lives in the data/ folder.
             for cfg in app.config().app.windows.clone() {
                 let mut builder = WebviewWindowBuilder::from_config(app.handle(), &cfg)?;
                 if let Some(dir) = &portable {
@@ -54,9 +61,9 @@ pub fn run() {
                 builder.build()?;
             }
             if let Err(e) = autostart::apply(app.handle(), launch_at_login) {
-                eprintln!("{e}");
+                eprintln!("{e:?}");
             }
-            // Iniciado junto com o sistema: fica só na bandeja.
+            // Started at login: stay in the tray only.
             if !std::env::args().any(|a| a == autostart::MINIMIZED_ARG) {
                 tray::show_main(app.handle());
             }
@@ -67,7 +74,7 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| match event {
-            // Fechar a janela só esconde; o app continua na bandeja.
+            // Closing the window only hides it; the app keeps running in the tray.
             WindowEvent::CloseRequested { api, .. } => {
                 api.prevent_close();
                 let _ = window.hide();
@@ -86,6 +93,7 @@ pub fn run() {
             commands::set_order,
             commands::set_initiative,
             commands::set_sort_mode,
+            commands::set_language,
             commands::update_settings,
             commands::suspend_hotkeys,
             commands::set_hotkeys_paused,
@@ -93,5 +101,5 @@ pub fn run() {
             commands::reset_overlay_position,
         ])
         .run(tauri::generate_context!())
-        .expect("erro ao iniciar o app");
+        .expect("failed to start the app");
 }

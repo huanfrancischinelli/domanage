@@ -2,8 +2,11 @@ use serde::Deserialize;
 use tauri::{AppHandle, State};
 
 use crate::config::{HotkeyScope, SortMode};
+use crate::error::{AppError, AppResult};
 use crate::hotkeys;
 use crate::state::{self, AppState, Snapshot};
+
+pub const LANGUAGES: [&str; 6] = ["fr", "en", "es", "pt", "de", "it"];
 
 #[tauri::command]
 pub fn get_snapshot(state: State<AppState>) -> Snapshot {
@@ -15,7 +18,7 @@ pub fn focus_account(app: AppHandle, id: u64) -> bool {
     hotkeys::focus(&app, id)
 }
 
-/// `keys`: a nova ordem das contas visíveis. As demais mantêm a ordem relativa, no fim.
+/// `keys`: the new order of the visible accounts. The others keep their relative order, at the end.
 #[tauri::command]
 pub fn set_order(app: AppHandle, state: State<AppState>, keys: Vec<String>) {
     {
@@ -44,13 +47,30 @@ pub fn set_initiative(app: AppHandle, state: State<AppState>, key: String, value
 pub fn set_sort_mode(app: AppHandle, state: State<AppState>, mode: SortMode) {
     {
         let mut s = state.0.lock().unwrap();
-        // Ao sair do modo iniciativa, a ordem exibida vira a nova ordem manual.
+        // When leaving initiative mode, the order on screen becomes the new manual order.
         if s.config.sort_mode == SortMode::Initiative && mode != SortMode::Initiative {
             let shown: Vec<String> = s.accounts().into_iter().map(|a| a.key).collect();
             let rest: Vec<String> = s.config.order.iter().filter(|k| !shown.contains(k)).cloned().collect();
             s.config.order = shown.into_iter().filter(|k| !k.starts_with("pid:")).chain(rest).collect();
         }
         s.config.sort_mode = mode;
+        s.save();
+    }
+    state::emit_snapshot(&app);
+}
+
+/// `language`: the user's choice ("auto" or a code); `resolved`: the language
+/// actually shown (the UI resolves "auto" from the system language).
+#[tauri::command]
+pub fn set_language(app: AppHandle, state: State<AppState>, language: String, resolved: String) {
+    {
+        let mut s = state.0.lock().unwrap();
+        if language == "auto" || LANGUAGES.contains(&language.as_str()) {
+            s.config.language = language;
+        }
+        if LANGUAGES.contains(&resolved.as_str()) {
+            s.locale = resolved;
+        }
         s.save();
     }
     state::emit_snapshot(&app);
@@ -72,7 +92,7 @@ pub struct Settings {
 }
 
 #[tauri::command]
-pub fn update_settings(app: AppHandle, state: State<AppState>, settings: Settings) -> Result<(), String> {
+pub fn update_settings(app: AppHandle, state: State<AppState>, settings: Settings) -> AppResult<()> {
     {
         let mut s = state.0.lock().unwrap();
         let mut cfg = s.config.clone();
@@ -88,7 +108,7 @@ pub fn update_settings(app: AppHandle, state: State<AppState>, settings: Setting
             .filter(|p| !p.is_empty())
             .collect();
         if cfg.process_names.is_empty() {
-            return Err("Informe ao menos um nome de processo.".into());
+            return Err(AppError::NoProcessNames);
         }
         hotkeys::validate(&cfg)?;
         cfg.show_overlay = settings.show_overlay;
@@ -124,13 +144,13 @@ pub fn reset_overlay_position(app: AppHandle, state: State<AppState>) {
     crate::overlay::restore_position(&app);
 }
 
-/// Pausa/retoma os atalhos (as teclas voltam a funcionar nos outros programas).
+/// Pauses/resumes the hotkeys (the keys work again in other programs).
 #[tauri::command]
 pub fn set_hotkeys_paused(app: AppHandle, paused: bool) {
-    crate::hotkeys::set_paused(&app, paused);
+    hotkeys::set_paused(&app, paused);
 }
 
-/// Suspende os atalhos enquanto a interface grava uma tecla nova.
+/// Suspends the hotkeys while the UI records a new key.
 #[tauri::command]
 pub fn suspend_hotkeys(state: State<AppState>, suspend: bool) {
     let mut s = state.0.lock().unwrap();

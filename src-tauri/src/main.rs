@@ -1,6 +1,6 @@
-// Evita abrir um console extra no Windows em builds de release.
+// Prevents an extra console window on Windows in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    dofus_tool_lib::run()
+    domanage_lib::run()
 }

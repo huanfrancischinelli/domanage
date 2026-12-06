@@ -4,7 +4,7 @@ import "./app.css";
 import App from "./App.svelte";
 import Overlay from "./lib/Overlay.svelte";
 
-// As duas janelas carregam a mesma página; o rótulo decide o que mostrar.
+// Both windows load the same page; the window label decides what to show.
 const isOverlay = getCurrentWindow().label === "overlay";
 document.documentElement.classList.toggle("overlay", isOverlay);
 

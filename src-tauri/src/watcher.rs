@@ -9,11 +9,11 @@ use crate::state::{self, AccountView, AppState, GameWindow};
 use crate::{hotkeys, overlay, platform};
 
 const TICK: Duration = Duration::from_millis(150);
-/// A lista de janelas é varrida a cada N ticks (~0,9 s); o foco, a cada tick.
+/// The window list is scanned every N ticks (~0.9 s); focus on every tick.
 const SCAN_EVERY: u32 = 6;
-/// Com atalhos recusados pelo sistema, tenta reservá-los de novo (~3 s).
+/// If the system refused hotkeys, try to reserve them again (~3 s).
 const RETRY_EVERY: u32 = 20;
-/// Sem novo pedido de atenção nesse tempo, o indicador de turno some.
+/// With no new attention request for this long, the turn indicator goes away.
 const TURN_TIMEOUT: Duration = Duration::from_secs(90);
 
 pub fn start(app: AppHandle) {
@@ -36,8 +36,8 @@ pub fn start(app: AppHandle) {
                         s.save();
                     }
                 }
-                // O foco no próprio organizador (janela ou barra) não conta:
-                // mantém o último foco conhecido para o próximo/anterior.
+                // Focus on the app itself (window or bar) does not count:
+                // keep the last known focus for next/previous.
                 match fg {
                     Some(f) if f.pid == me => {}
                     other => s.foreground = other.map(|f| f.id),

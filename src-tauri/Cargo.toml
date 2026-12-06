@@ -1,11 +1,11 @@
 [package]
-name = "dofus-tool"
+name = "domanage"
 version = "0.3.0"
-description = "Organizador de contas para multi-conta no Dofus 3"
+description = "Multi-account organizer for Dofus 3"
 edition = "2021"
 
 [lib]
-name = "dofus_tool_lib"
+name = "domanage_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

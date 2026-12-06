@@ -1,159 +1,159 @@
-# Organizador de Contas (Dofus 3)
+<p align="center">
+  <img src="branding/icon-256.png" width="128" alt="Domanage icon: a faceted emerald egg with a golden orbit">
+</p>
 
-Organizador de multi-conta para o **Dofus 3**, para Windows e macOS. Ele encontra sozinho as janelas abertas do jogo e permite trocar de personagem com uma tecla (**F1 a F8**), por uma barra flutuante ou pela bandeja do sistema.
+<h1 align="center">Domanage</h1>
 
-> O app **só troca o foco das janelas**. Ele não envia teclas nem cliques ao jogo, não repete comandos entre janelas e não lê a memória nem a rede do cliente. A ideia é ficar do mesmo lado das regras da Ankama que os "organizers" já conhecidos.
+<p align="center">Multi-account organizer for <strong>Dofus 3</strong> on Windows and macOS.</p>
 
-## Funcionalidades
+Domanage finds your open Dofus windows and lets you switch characters with a single key (**F1–F8**), from an always-on-top floating bar, or from the system tray.
 
-- **Detecção automática** das janelas do Dofus. O nome e a classe do personagem são lidos do título da janela (`Nome - Classe - versão - Release`).
-- **Atalhos globais e exclusivos**: F1 a F8 por padrão, com qualquer tecla ou combinação configurável, além de atalhos de próxima e anterior conta. Enquanto o app está aberto, as teclas só funcionam para ele. Também há a opção de ativá-las só quando uma janela do Dofus está em foco.
-- **Pausar atalhos** pelo app ou pela bandeja, para devolver as teclas aos outros programas.
-- **Três modos de ordenação**:
-  - **Manual**: arrastar as contas na lista.
-  - **Iniciativa**: ordena pela iniciativa informada em cada conta.
-  - **Combate**: aprende a ordem sozinho pela sequência de turnos.
-- **Indicador de turno**: destaca a conta da vez quando a janela dela pisca no início do turno.
-- **Foco automático no turno**: opcional, traz para frente a conta da vez.
-- **Barra flutuante** sempre no topo, com um botão por conta. Pode ser arrastada, ficar na horizontal ou vertical e ter a opacidade ajustada.
-- **Bandeja do sistema**: lista das contas, pausar atalhos, mostrar ou ocultar a barra. Fechar a janela mantém o app rodando.
-- **Iniciar com o sistema**: opcional, vem desligado e abre minimizado na bandeja.
-- **Instância única**: abrir o app de novo só traz a janela já aberta para frente.
+> Domanage **only switches window focus**. It never sends keys or clicks to the game, never mirrors actions across windows, and never reads the client's memory or network traffic. It stays on the same side of Ankama's rules as the well-known "organizer" tools.
 
-### Detecção de turno
+## Features
 
-Ative no Dofus a notificação de início de turno. Quando chega a vez de um personagem, o jogo faz a janela dele piscar na barra de tarefas, e o app usa esse sinal para três coisas:
+- **Automatic detection** of Dofus windows. The character name and class are read from the window title (`Name - Class - version - Release`).
+- **Global, exclusive hotkeys**. They default to F1–F8, and any key or combination can be set. There are also next/previous account hotkeys. While the app is open, those keys work only for it. Optionally, they can be active only while a Dofus window has focus.
+- **Pause hotkeys** from the app or the tray, to give the keys back to other programs.
+- **Three sort modes**:
+  - **Manual**: drag the accounts in the list.
+  - **Initiative**: sorted by the initiative you enter for each account.
+  - **Fight**: the order is learned automatically from the turn sequence.
+- **Turn indicator**: highlights the account whose turn it is when its window flashes at turn start.
+- **Auto-focus on turn** (optional): brings that account's window to the front.
+- **Floating bar**, always on top, with one button per account. It can be dragged, set horizontal or vertical, and its opacity adjusted.
+- **System tray**: account list, pause hotkeys, show/hide the bar. Closing the window keeps the app running.
+- **Six languages**, the ones available in Dofus: Français, English, Español, Português, Deutsch and Italiano. The app follows the system language by default.
+- **Launch at startup** (optional, off by default). It opens minimized in the tray.
+- **Installer or portable** version, and a single running instance.
 
-- destacar a conta da vez;
-- focar a conta da vez, se a opção estiver ligada;
-- no modo **Combate**, montar a ordem da rodada. Na rodada seguinte, quando um personagem joga de novo, a lista é reorganizada. A janela que já está em foco não pisca, então o app considera que quem estava em foco jogou o turno anterior.
+### Turn detection
 
-Limitações:
+Turn on the turn-start notification in Dofus. When a character's turn starts, the game flashes its window in the taskbar, and Domanage uses that signal to:
 
-- Funciona só no Windows por enquanto.
-- Se o jogo também piscar a janela por outros motivos, como mensagem privada, isso conta como turno.
+- highlight the account whose turn it is;
+- focus it, if auto-focus is on;
+- in **Fight** mode, build the order of the round. When a character plays again in the next round, the list is reordered. The window that already has focus does not flash, so whoever had focus is taken as the previous turn.
 
-## Desenvolvimento
+Limitations:
 
-O app usa [Tauri 2](https://tauri.app) (Rust) e uma interface em Svelte 5 com TypeScript.
+- Windows only for now.
+- If the game also flashes the window for other reasons, such as a private message, that counts as a turn.
 
-### Requisitos
+## Download
 
-- [Node.js](https://nodejs.org) 20 ou mais recente
-- [Rust](https://rustup.rs) estável
-- **Windows**: Visual Studio Build Tools com a carga "Desenvolvimento para desktop com C++" e o WebView2, que já vem no Windows 11
+Get the latest version from the **[Releases](../../releases)** page:
+
+| File | What it is |
+|---|---|
+| `Domanage_<version>_x64-setup.exe` | **Installer**: Start menu shortcut and uninstaller, no admin rights needed. Settings live in `%APPDATA%`. |
+| `Domanage_<version>_x64-portable.zip` | **Portable**: unzip anywhere (even a USB drive) and run `Domanage.exe`. Settings and cache stay in the `data` folder next to it. |
+
+Both use **the same executable**. What turns portable mode on is the `portable.txt` file next to the `.exe`. The installed and portable versions don't run at the same time, because the app is single-instance.
+
+The app is not code-signed. On first launch, Windows SmartScreen may warn you ("More info" → "Run anyway"). On macOS, Gatekeeper asks you to open it from the context menu (right-click → Open).
+
+## Development
+
+Built with [Tauri 2](https://tauri.app) (Rust) and a Svelte 5 + TypeScript interface.
+
+### Requirements
+
+- [Node.js](https://nodejs.org) 20+
+- [Rust](https://rustup.rs) stable
+- **Windows**: Visual Studio Build Tools with the "Desktop development with C++" workload, and WebView2 (included with Windows 11)
 - **macOS**: Xcode Command Line Tools (`xcode-select --install`)
 
-> Não deixe o projeto dentro de uma pasta sincronizada, como Google Drive ou OneDrive: o `npm install` falha e a compilação gera vários GB.
+> Don't keep the project inside a synced folder such as Google Drive or OneDrive: `npm install` fails there and builds produce several GB.
 
-### Comandos
+### Commands
 
 ```bash
 npm install
-npm run tauri dev      # roda em modo desenvolvimento
-npm run tauri build    # gera o instalador em src-tauri/target/release/bundle/
-npm run check          # checagem de tipos da interface
+npm run tauri dev      # run in development mode
+npm run tauri build    # build the executable and installer
+npm run package:win    # collect the release files (installer + portable zip) into release/
+npm run check          # UI type check
 cd src-tauri && cargo test
 ```
 
-O build de cada sistema precisa ser feito nele: o `.exe` no Windows e o `.dmg`/`.app` no Mac.
+Each OS builds its own packages: Windows produces the `.exe` files, and macOS the `.dmg` and `.app` (in `src-tauri/target/release/bundle/`).
 
-### Instalador e versão portátil
+## Versions and releases
 
-Para gerar localmente (no Windows):
+- **`main`** is always releasable. Changes go through branches (`feat/…`, `fix/…`) and pull requests. See [CONTRIBUTING.md](CONTRIBUTING.md).
+- **Versions** follow [SemVer](https://semver.org/): fix `0.4.1`, feature `0.5.0`, breaking `1.0.0`. Each version has a `v0.4.0` tag.
+- **[CHANGELOG.md](CHANGELOG.md)**: every user-facing change goes under **`## [Unreleased]`** as it's made. That text becomes the release notes.
 
-```bash
-npm run tauri build    # compila o .exe e o instalador
-npm run package:win    # junta os dois arquivos finais em release/
-```
-
-| Arquivo | Para quê |
-|---|---|
-| `Organizador-de-Contas_<versão>_x64-setup.exe` | **Instalador** em português: atalho no menu Iniciar e desinstalador, sem pedir administrador. A configuração fica em `%APPDATA%`. |
-| `Organizador-de-Contas_<versão>_x64-portable.zip` | **Portátil**: descompacte em qualquer pasta (ou pendrive) e rode o `.exe`. A configuração e o cache ficam na pasta `dados` ao lado dele. |
-
-As duas versões usam **o mesmo executável**. O que ativa o modo portátil é o arquivo `portable.txt` ao lado do `.exe`: sem ele, o app usa a configuração da versão instalada. Instalada e portátil não rodam ao mesmo tempo, porque o app é de instância única.
-
-No macOS, `npm run tauri build` gera o `.dmg` e o `.app` em `src-tauri/target/release/bundle/`.
-
-O app não tem assinatura de código. Na primeira execução, o Windows SmartScreen pode avisar ("Mais informações" → "Executar assim mesmo"). No macOS, o Gatekeeper pede para abrir pelo menu de contexto (botão direito → Abrir).
-
-## Versões e releases
-
-O fluxo do projeto:
-
-- **Branch `main`**: sempre funcionando. Mudanças maiores são feitas em uma branch (`feat/nome`) e entram na `main` por pull request.
-- **Versões em [SemVer](https://semver.org/lang/pt-BR/)**: correção `0.3.1`, nova função `0.4.0`, mudança incompatível `1.0.0`. Cada versão tem uma tag `v0.3.0`.
-- **`CHANGELOG.md`**: toda mudança relevante entra na seção **`## [Não lançado]`** assim que é feita. Esse texto vira a descrição da Release.
-
-Para lançar uma versão:
+To release, from `main`:
 
 ```bash
-npm run release 0.3.0 -- --push
+npm run release 0.4.0 -- --push
 ```
 
-O comando:
+The command:
 
-1. confere que não há mudanças pendentes e que a seção "Não lançado" tem conteúdo;
-2. atualiza a versão em `package.json`, `tauri.conf.json` e `Cargo.toml`;
-3. transforma "Não lançado" em `## [0.3.0] - data` e cria uma seção nova vazia;
-4. faz o commit "Versão 0.3.0", cria a tag `v0.3.0` e envia tudo (`--push`).
+1. checks there are no pending changes and that "Unreleased" has content;
+2. bumps the version in `package.json`, `tauri.conf.json` and `Cargo.toml`;
+3. turns "Unreleased" into `## [0.4.0] - date` and adds a new empty section;
+4. commits "Release 0.4.0", creates the `v0.4.0` tag and pushes everything (`--push`).
 
-Quando a tag chega ao GitHub, o workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) compila no Windows e publica a **Release** com o instalador e o `.zip` portátil. Ele leva cerca de 10 minutos, e as versões ficam na aba **Releases** do repositório. Para refazer os arquivos de uma tag existente, rode o workflow manualmente em Actions → Release → *Run workflow*.
+When the tag reaches GitHub, the [release workflow](.github/workflows/release.yml) builds on Windows and publishes a **Release** with the installer and the portable zip. It takes about 10 minutes. To rebuild the files for an existing tag, run the workflow manually: Actions → Release → *Run workflow*.
 
-### Identidade visual
+## Visual identity
 
-Os ícones e as imagens do instalador saem de `scripts/brand.mjs`. Para gerar tudo de novo depois de mudar o desenho:
+The icon is an original design (a faceted emerald egg with a golden orbit). It is not based on any in-game art.
+
+Icons, logo and installer images are generated from code in `scripts/brand.mjs`. After changing the design, regenerate everything with:
 
 ```bash
 npm run brand
 ```
 
-O script gera:
+It produces:
 
-- `branding/icon.svg`: a versão detalhada do ícone, usada a partir de 48 px.
-- `branding/icon-small.svg`: a versão simplificada, para 16 a 32 px, usada na barra de tarefas e na bandeja.
-- Os ícones do app: `.ico` com cada tamanho na versão certa, `.icns`, PNGs e o ícone da bandeja.
-- As imagens do instalador NSIS (`src-tauri/installer/*.bmp`) e o logo da interface (`src/assets/logo.svg`).
+- `branding/icon.svg`: the detailed icon, used from 48 px up.
+- `branding/icon-small.svg`: the simplified icon, for 16–32 px (taskbar and tray).
+- The app icons: an `.ico` with each size in the right version, plus `.icns`, PNGs and the tray icon.
+- The NSIS installer images (`src-tauri/installer/*.bmp`) and the in-app logo (`src/assets/logo.svg`).
 
-## Estrutura
+## Project structure
 
 ```
-.github/workflows/        Release automática a cada tag v*
-CHANGELOG.md              Mudanças por versão
-scripts/brand.mjs         Gera ícones, logo e imagens do instalador
-scripts/release.mjs       Prepara uma versão (versão, changelog, commit e tag)
-scripts/package-windows.ps1  Monta instalador e .zip portátil em release/
-branding/                 Fontes (SVG) e prévias da identidade visual
-src/                      Interface (Svelte)
-  App.svelte              Janela principal: lista, ordenação, status
-  lib/Overlay.svelte      Barra flutuante
-  lib/Settings.svelte     Configurações
-  lib/HotkeyInput.svelte  Captura de atalho
-  lib/api.ts              Tipos e chamadas ao backend
+.github/workflows/        Release automation (every v* tag)
+branding/                 Icon sources (SVG) and previews
+scripts/brand.mjs         Generates icons, logo and installer images
+scripts/release.mjs       Prepares a release (version, changelog, commit, tag)
+scripts/package-windows.ps1  Builds release/ (installer + portable zip)
+src/                      UI (Svelte)
+  App.svelte              Main window: list, sorting, status
+  lib/Overlay.svelte      Floating bar
+  lib/Settings.svelte     Settings
+  lib/LanguagePicker.svelte, lib/Flag.svelte  Language choice with flags
+  lib/i18n.svelte.ts      Translation runtime
+  locales/                Translations (en is the source)
 src-tauri/src/            Backend (Rust)
-  platform/win.rs         Windows: listar e focar janelas, detecção de turno
-  platform/mac.rs         macOS (em desenvolvimento)
-  watcher.rs              Laço que acompanha janelas, foco, atalhos e barra
-  hotkeys.rs              Registro dos atalhos globais
-  turns.rs                Turno da vez e aprendizado da ordem no combate
-  state.rs                Estado do app e ordenação das contas
-  config.rs               Configuração salva em disco
-  overlay.rs, tray.rs     Barra flutuante e bandeja
-  autostart.rs            Iniciar com o sistema
+  platform/win.rs         Windows: list/focus windows, turn detection
+  platform/mac.rs         macOS (in progress)
+  watcher.rs              Loop tracking windows, focus, hotkeys and the bar
+  hotkeys.rs              Global hotkey registration
+  turns.rs                Turn tracking and fight order learning
+  state.rs, config.rs     App state, sorting and saved settings
+  overlay.rs, tray.rs     Floating bar and tray (tray texts in i18n.rs)
+  portable.rs, autostart.rs  Portable mode and launch at startup
 ```
 
-A configuração fica em:
+Settings location:
 
-- **Portátil**: `dados\config.json`, ao lado do executável
-- **Windows**: `%APPDATA%\dev.local.organizador-contas\config.json`
-- **macOS**: `~/Library/Application Support/dev.local.organizador-contas/config.json`
+- **Portable**: `data\config.json`, next to the executable
+- **Windows**: `%APPDATA%\app.domanage\config.json`
+- **macOS**: `~/Library/Application Support/app.domanage/config.json`
 
-## Situação
+## Status
 
-| Plataforma | Estado |
+| Platform | Status |
 |---|---|
-| Windows | Funcional |
-| macOS | Em desenvolvimento: o app abre, mas ainda não encontra as janelas. Usará a permissão de Acessibilidade. |
+| Windows | Working |
+| macOS | In progress: the app opens but does not find windows yet. It will use the Accessibility permission. |
 
-Este projeto não tem ligação com a Ankama. Dofus é marca registrada da Ankama.
+Domanage is not affiliated with or endorsed by Ankama. Dofus is a registered trademark of Ankama.

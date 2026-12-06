@@ -1,9 +1,9 @@
-//! Camada de plataforma: listar janelas do Dofus, saber qual está em foco,
-//! trazer uma janela para frente e escutar pedidos de atenção (turno).
+//! Platform layer: list Dofus windows, know which one has focus, bring a
+//! window to the front and listen for attention requests (turns).
 
 #[derive(Clone, Debug)]
 pub struct RawWindow {
-    /// Identificador da janela (HWND no Windows, PID no macOS).
+    /// Window identifier (HWND on Windows, PID on macOS).
     pub id: u64,
     pub pid: u32,
     pub title: String,
@@ -15,10 +15,10 @@ pub struct Foreground {
     pub pid: u32,
 }
 
-/// Chamado com o id da janela que pediu atenção.
+/// Called with the id of the window that requested attention.
 pub type AttentionCallback = Box<dyn Fn(u64) + Send + Sync + 'static>;
 
-/// Compara o nome do executável com a lista configurada (sem extensão, sem caixa).
+/// Matches the executable name against the configured list (no extension, case-insensitive).
 #[allow(dead_code)]
 pub fn matches_process(exe_name: &str, names: &[String]) -> bool {
     let stem = exe_name

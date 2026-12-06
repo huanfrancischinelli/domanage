@@ -1,29 +1,39 @@
 # Changelog
 
-Todas as mudanças relevantes do projeto. Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
+All notable changes to this project. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## [Não lançado]
+## [Unreleased]
+
+### Added
+- The app is now **Domanage**, with a new icon: an original faceted emerald egg with a golden "switch" orbit.
+- Interface in six languages, the ones available in Dofus: Français, English, Español, Português, Deutsch and Italiano. It follows the system language by default and can be changed in the settings (with flags of each language's main countries). The tray menu and the installer are translated too.
+- Settings from previous versions are migrated automatically.
+
+### Changed
+- Repository, code, docs and release process standardized in English.
+- Portable mode now stores its settings in a `data` folder (was `dados`).
+- Release files are now named `Domanage_<version>_x64-setup.exe` and `Domanage_<version>_x64-portable.zip`.
 
 ## [0.3.0] - 2026-12-06
 
-### Adicionado
-- Versão portátil: com um `portable.txt` ao lado do executável, configuração e cache ficam na pasta `dados`.
-- Configurações mostram onde a configuração está salva.
-- Releases automáticas no GitHub: instalador e `.zip` portátil a cada tag `v*`.
+### Added
+- Portable version: with a `portable.txt` next to the executable, settings and cache are stored in a folder next to it.
+- The settings show where the configuration is saved.
+- Automatic GitHub releases: installer and portable `.zip` for every `v*` tag.
 
 ## [0.2.0] - 2026-12-06
 
-### Adicionado
-- Identidade visual: ícone próprio (versões detalhada e simplificada), logo na interface.
-- Executável com nome, versão e autor; instalador em português com imagens no tema.
-- Indicador de turno e barra flutuante sempre no topo.
-- Opção de iniciar com o sistema (desligada por padrão).
-- Atalhos exclusivos do organizador, com pausa e aviso de conflito.
-- Instância única.
+### Added
+- Visual identity: custom icon (detailed and simplified versions) and in-app logo.
+- Executable with name, version and author; Portuguese installer with themed images.
+- Turn indicator and always-on-top floating bar.
+- Option to launch at startup (off by default).
+- Hotkeys exclusive to the app, with pause and conflict warning.
+- Single instance.
 
 ## [0.1.0] - 2026-12-06
 
-### Adicionado
-- Detecção das janelas do Dofus 3 e atalhos F1–F8 para trocar de conta.
-- Ordenação manual, por iniciativa e aprendida pela ordem dos turnos.
-- Foco automático no turno (Windows) e bandeja do sistema.
+### Added
+- Detection of Dofus 3 windows and F1–F8 hotkeys to switch accounts.
+- Manual sorting, by initiative, or learned from the turn order in fights.
+- Automatic focus on turn start (Windows) and system tray.

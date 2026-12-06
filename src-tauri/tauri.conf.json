@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Organizador de Contas",
+  "productName": "Domanage",
   "version": "0.3.0",
-  "identifier": "dev.local.organizador-contas",
+  "identifier": "app.domanage",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Organizador de Contas",
+        "title": "Domanage",
         "width": 420,
         "height": 620,
         "minWidth": 340,
@@ -24,7 +24,7 @@
       },
       {
         "label": "overlay",
-        "title": "Barra de contas",
+        "title": "Domanage bar",
         "width": 400,
         "height": 48,
         "visible": false,
@@ -54,8 +54,8 @@
     "publisher": "Huan Francischinelli",
     "copyright": "© 2026 Huan Francischinelli",
     "category": "Utility",
-    "shortDescription": "Organizador de contas para multi-conta no Dofus 3",
-    "longDescription": "Troca entre as janelas do Dofus 3 com atalhos de teclado, barra flutuante e indicador de turno.",
+    "shortDescription": "Multi-account organizer for Dofus 3",
+    "longDescription": "Switch between Dofus 3 windows with hotkeys, a floating bar and a turn indicator.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -69,7 +69,12 @@
         "headerImage": "installer/header.bmp",
         "sidebarImage": "installer/sidebar.bmp",
         "languages": [
-          "PortugueseBR"
+          "English",
+          "French",
+          "Spanish",
+          "PortugueseBR",
+          "German",
+          "Italian"
         ],
         "installMode": "currentUser"
       }
@@ -78,5 +83,5 @@
       "minimumSystemVersion": "11.0"
     }
   },
-  "mainBinaryName": "Organizador de Contas"
+  "mainBinaryName": "Domanage"
 }

@@ -6,7 +6,7 @@ use crate::config::{self, Config, SortMode};
 use crate::platform::RawWindow;
 use crate::turns::TurnLearner;
 
-/// Uma janela de cliente do Dofus aberta.
+/// An open Dofus client window.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GameWindow {
     pub id: u64,
@@ -22,7 +22,7 @@ impl GameWindow {
         Self { id: raw.id, pid: raw.pid, title: raw.title, character, class }
     }
 
-    /// Chave estável: o nome do personagem ou, antes do login, o PID.
+    /// Stable key: the character name or, before login, the PID.
     pub fn key(&self) -> String {
         match &self.character {
             Some(c) => c.clone(),
@@ -31,10 +31,11 @@ impl GameWindow {
     }
 }
 
-/// Título do Dofus 3 logado: "Personagem - Classe - versão - Release".
+/// Logged-in Dofus 3 title: "Character - Class - version - Release".
+/// Before login it is "Dofus 3.x.y.z - Release", which has no character.
 pub fn parse_title(title: &str) -> (Option<String>, Option<String>) {
     let parts: Vec<&str> = title.split(" - ").map(str::trim).collect();
-    if parts.len() < 2 || parts[0].is_empty() || parts[0].eq_ignore_ascii_case("dofus") {
+    if parts.len() < 2 || !is_character_name(parts[0]) {
         return (None, None);
     }
     let class = parts
@@ -42,6 +43,11 @@ pub fn parse_title(title: &str) -> (Option<String>, Option<String>) {
         .filter(|c| !c.is_empty() && !c.starts_with(|ch: char| ch.is_ascii_digit()))
         .map(|c| c.to_string());
     (Some(parts[0].to_string()), class)
+}
+
+/// Dofus character names have no spaces and are never just "Dofus".
+pub fn is_character_name(s: &str) -> bool {
+    !s.is_empty() && !s.contains(char::is_whitespace) && !s.eq_ignore_ascii_case("dofus")
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -56,7 +62,7 @@ pub struct AccountView {
     pub hotkey: Option<String>,
     pub initiative: Option<u32>,
     pub focused: bool,
-    /// É a vez desta conta no combate (última janela que pediu atenção).
+    /// It is this account's turn in the fight (last window that requested attention).
     pub turn: bool,
 }
 
@@ -71,20 +77,20 @@ pub struct Capabilities {
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct HotkeyStatus {
+    /// Paused by the user: the keys go back to the system.
+    pub paused: bool,
+    /// Hotkeys the system refused (usually already taken by another program).
+    pub errors: Vec<String>,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Snapshot {
     pub accounts: Vec<AccountView>,
     pub config: Config,
     pub capabilities: Capabilities,
     pub hotkeys: HotkeyStatus,
-}
-
-#[derive(Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct HotkeyStatus {
-    /// Pausado pelo usuário: as teclas voltam para o sistema.
-    pub paused: bool,
-    /// Atalhos que o sistema recusou (geralmente já reservados por outro programa).
-    pub errors: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -100,20 +106,22 @@ pub struct Inner {
     pub windows: Vec<GameWindow>,
     pub foreground: Option<u64>,
     pub learner: TurnLearner,
-    /// Atalhos atualmente registrados (id do atalho -> ação).
+    /// Currently registered hotkeys (hotkey id -> action).
     pub bindings: Vec<(u32, Action)>,
     pub hotkeys_active: bool,
-    /// Força o watcher a registrar os atalhos de novo (config mudou).
+    /// Forces the watcher to register the hotkeys again (config changed).
     pub hotkeys_dirty: bool,
-    /// Suspenso enquanto o usuário grava um atalho na tela de configurações.
+    /// Suspended while the user records a new hotkey in the settings.
     pub hotkeys_suspended: bool,
     pub hotkeys_paused: bool,
     pub hotkey_errors: Vec<String>,
     pub turn_detection: bool,
     pub portable: bool,
-    /// Conta da vez (janela que pediu atenção por último) e quando.
+    /// UI language actually in use (resolved by the interface), for the tray menu.
+    pub locale: String,
+    /// Account whose turn it is (last window that requested attention) and when.
     pub turn: Option<(u64, Instant)>,
-    /// Salvar a posição da barra quando ela parar de se mover.
+    /// Save the overlay position once it stops moving.
     pub overlay_save_at: Option<Instant>,
 }
 
@@ -135,6 +143,7 @@ impl AppState {
             hotkey_errors: Vec::new(),
             turn_detection: false,
             portable,
+            locale: "en".into(),
             turn: None,
             overlay_save_at: None,
         }))
@@ -142,7 +151,7 @@ impl AppState {
 }
 
 impl Inner {
-    /// Janelas abertas na ordem em que recebem as posições (F1, F2, ...).
+    /// Open windows in the order they get their slots (F1, F2, ...).
     pub fn ordered(&self) -> Vec<GameWindow> {
         let pos = |k: &str| self.config.order.iter().position(|o| o == k).unwrap_or(usize::MAX);
         let mut v = self.windows.clone();
@@ -166,12 +175,7 @@ impl Inner {
                 AccountView {
                     id: w.id,
                     initiative: self.config.initiative.get(&key).copied(),
-                    hotkey: self
-                        .config
-                        .slot_hotkeys
-                        .get(slot)
-                        .filter(|h| !h.is_empty())
-                        .cloned(),
+                    hotkey: self.config.slot_hotkeys.get(slot).filter(|h| !h.is_empty()).cloned(),
                     focused: self.foreground == Some(w.id),
                     turn: self.turn.is_some_and(|(id, _)| id == w.id),
                     key,
@@ -201,7 +205,7 @@ impl Inner {
         }
     }
 
-    /// Acrescenta ao fim da ordem os personagens vistos pela primeira vez.
+    /// Appends characters seen for the first time to the end of the order.
     pub fn register_new_characters(&mut self) -> bool {
         let mut changed = false;
         for w in &self.windows {
@@ -220,11 +224,15 @@ impl Inner {
     }
 }
 
-/// Envia o estado atual para a interface e atualiza o menu da bandeja.
+/// Sends the current state to the UI and refreshes the tray menu.
 pub fn emit_snapshot(app: &AppHandle) {
-    let snap = app.state::<AppState>().0.lock().unwrap().snapshot();
+    let (snap, locale) = {
+        let st = app.state::<AppState>();
+        let s = st.0.lock().unwrap();
+        (s.snapshot(), s.locale.clone())
+    };
     let _ = app.emit("snapshot", &snap);
-    crate::tray::update(app, &snap.accounts, snap.hotkeys.paused, snap.config.show_overlay);
+    crate::tray::update(app, &snap.accounts, snap.hotkeys.paused, snap.config.show_overlay, &locale);
 }
 
 #[cfg(test)]
@@ -234,11 +242,12 @@ mod tests {
     #[test]
     fn parses_dofus3_titles() {
         assert_eq!(
-            parse_title("Fulano-Iop - Iop - 3.1.15.12 - Release"),
-            (Some("Fulano-Iop".into()), Some("Iop".into()))
+            parse_title("Someone-Iop - Iop - 3.1.15.12 - Release"),
+            (Some("Someone-Iop".into()), Some("Iop".into()))
         );
         assert_eq!(parse_title("Dofus"), (None, None));
         assert_eq!(parse_title("Dofus - 3.1.15.12"), (None, None));
-        assert_eq!(parse_title("Nome - 3.1.15.12 - Release"), (Some("Nome".into()), None));
+        assert_eq!(parse_title("Name - 3.1.15.12 - Release"), (Some("Name".into()), None));
+        assert_eq!(parse_title("Dofus 3.7.14.18 - Release"), (None, None));
     }
 }
