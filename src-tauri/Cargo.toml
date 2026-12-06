@@ -1,6 +1,6 @@
 [package]
 name = "dofus-tool"
-version = "0.2.0"
+version = "0.3.0"
 description = "Organizador de contas para multi-conta no Dofus 3"
 edition = "2021"
 

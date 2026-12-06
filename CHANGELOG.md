@@ -4,6 +4,8 @@ Todas as mudanças relevantes do projeto. Formato baseado em [Keep a Changelog](
 
 ## [Não lançado]
 
+## [0.3.0] - 2026-12-06
+
 ### Adicionado
 - Versão portátil: com um `portable.txt` ao lado do executável, configuração e cache ficam na pasta `dados`.
 - Configurações mostram onde a configuração está salva.
