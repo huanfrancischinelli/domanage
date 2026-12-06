@@ -4,6 +4,8 @@ All notable changes to this project. The format is based on [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-06
+
 ### Added
 - The app is now **Domanage**, with a new icon: an original faceted emerald egg with a golden "switch" orbit.
 - Interface in six languages, the ones available in Dofus: Français, English, Español, Português, Deutsch and Italiano. It follows the system language by default and can be changed in the settings (with flags of each language's main countries). The tray menu and the installer are translated too.
