@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { api, prettyHotkey, type Account, type Snapshot, type SortMode } from "./lib/api";
   import Settings from "./lib/Settings.svelte";
+  import logo from "./assets/logo.svg";
 
   let snap = $state<Snapshot | null>(null);
   let showSettings = $state(false);
@@ -50,7 +51,10 @@
 
 <main>
   <header>
-    <h1>Contas</h1>
+    <div class="brand">
+      <img src={logo} alt="" width="26" height="26" />
+      <h1>Contas</h1>
+    </div>
     <button
       type="button"
       class="ghost icon"
@@ -193,6 +197,11 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
   h1 {
     margin: 0;

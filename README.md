@@ -56,11 +56,40 @@ npm run check          # checagem de tipos da interface
 cd src-tauri && cargo test
 ```
 
-O build de cada sistema precisa ser feito nele: o `.msi`/`.exe` no Windows e o `.dmg`/`.app` no Mac.
+O build de cada sistema precisa ser feito nele: o `.exe` no Windows e o `.dmg`/`.app` no Mac.
+
+### Executável e instalador
+
+`npm run tauri build` gera:
+
+| Sistema | Arquivo | Para quê |
+|---|---|---|
+| Windows | `src-tauri/target/release/Organizador de Contas.exe` | Executável portátil: um arquivo só, roda sem instalar (precisa do WebView2, que já vem no Windows 11) |
+| Windows | `src-tauri/target/release/bundle/nsis/Organizador de Contas_<versão>_x64-setup.exe` | Instalador em português: atalho no menu Iniciar e desinstalador, sem pedir administrador |
+| macOS | `src-tauri/target/release/bundle/dmg/*.dmg` e `bundle/macos/*.app` | App para arrastar até Aplicativos |
+
+O app não tem assinatura de código. Na primeira execução, o Windows SmartScreen pode avisar ("Mais informações" → "Executar assim mesmo"). No macOS, o Gatekeeper pede para abrir pelo menu de contexto (botão direito → Abrir).
+
+### Identidade visual
+
+Os ícones e as imagens do instalador saem de `scripts/brand.mjs`. Para gerar tudo de novo depois de mudar o desenho:
+
+```bash
+npm run brand
+```
+
+O script gera:
+
+- `branding/icon.svg`: a versão detalhada do ícone, usada a partir de 48 px.
+- `branding/icon-small.svg`: a versão simplificada, para 16 a 32 px, usada na barra de tarefas e na bandeja.
+- Os ícones do app: `.ico` com cada tamanho na versão certa, `.icns`, PNGs e o ícone da bandeja.
+- As imagens do instalador NSIS (`src-tauri/installer/*.bmp`) e o logo da interface (`src/assets/logo.svg`).
 
 ## Estrutura
 
 ```
+scripts/brand.mjs         Gera ícones, logo e imagens do instalador
+branding/                 Fontes (SVG) e prévias da identidade visual
 src/                      Interface (Svelte)
   App.svelte              Janela principal: lista, ordenação, status
   lib/Overlay.svelte      Barra flutuante

@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Organizador de Contas",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "dev.local.organizador-contas",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -44,13 +44,37 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": [
+      "nsis",
+      "app",
+      "dmg"
+    ],
+    "publisher": "Huan Francischinelli",
+    "copyright": "© 2026 Huan Francischinelli",
+    "category": "Utility",
+    "shortDescription": "Organizador de contas para multi-conta no Dofus 3",
+    "longDescription": "Troca entre as janelas do Dofus 3 com atalhos de teclado, barra flutuante e indicador de turno.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
-  }
+    ],
+    "windows": {
+      "nsis": {
+        "installerIcon": "icons/icon.ico",
+        "headerImage": "installer/header.bmp",
+        "sidebarImage": "installer/sidebar.bmp",
+        "languages": [
+          "PortugueseBR"
+        ],
+        "installMode": "currentUser"
+      }
+    },
+    "macOS": {
+      "minimumSystemVersion": "11.0"
+    }
+  },
+  "mainBinaryName": "Organizador de Contas"
 }
