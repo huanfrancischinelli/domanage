@@ -1,5 +1,6 @@
 <script lang="ts">
   import { api, prettyHotkey } from "./api";
+  import { t } from "./i18n.svelte";
 
   let { value = $bindable(""), label = "" }: { value: string; label?: string } = $props();
   let capturing = $state(false);
@@ -41,13 +42,13 @@
   type="button"
   class="hotkey"
   class:capturing
-  aria-label={label ? `Atalho: ${label}` : "Atalho"}
-  title="Clique e pressione a tecla. Backspace limpa, Esc cancela."
+  aria-label={t("hotkey.label", { name: label })}
+  title={t("hotkey.help")}
   onclick={start}
   onblur={stop}
   onkeydown={onKeydown}
 >
-  {capturing ? "pressione…" : prettyHotkey(value)}
+  {capturing ? t("hotkey.press") : prettyHotkey(value)}
 </button>
 
 <style>

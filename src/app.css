@@ -21,7 +21,7 @@ body {
   user-select: none;
 }
 
-/* Barra flutuante: janela transparente, só o conteúdo aparece. */
+/* Floating bar: transparent window, only the content shows. */
 :root.overlay,
 :root.overlay body {
   background: transparent;

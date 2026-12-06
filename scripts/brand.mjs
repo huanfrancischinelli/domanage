@@ -1,65 +1,135 @@
-// Gera a identidade visual: SVGs do ícone/logo e PNGs para o `tauri icon`
-// e para as imagens do instalador. Uso: node scripts/brand.mjs
+// Generates the visual identity: icon/logo SVGs, the PNG/ICO/ICNS app icons,
+// the tray icon and the NSIS installer images. Usage: npm run brand
 import { Resvg } from "@resvg/resvg-js";
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { execSync } from "node:child_process";
 
 const OUT = "branding";
 mkdirSync(OUT, { recursive: true });
 
 const C = {
-  bgTop: "#2f7d5a",
-  bgBottom: "#0f2b20",
+  bgTop: "#1d3b30",
+  bgBottom: "#0a1712",
   gold: "#f0d68c",
-  goldDeep: "#c9a24a",
+  goldDeep: "#b8913e",
   cream: "#f3ead2",
-  ink: "#0f2b20",
+  gemDark: "#06402a",
+  gemMid: "#14935a",
+  gemLight: "#7cf0b4",
+  ink: "#04140d",
 };
 
-const rad = (d) => (d * Math.PI) / 180;
-const pt = (cx, cy, r, deg) => [cx + r * Math.cos(rad(deg)), cy + r * Math.sin(rad(deg))];
 const f = (n) => n.toFixed(1);
+const lerp = (a, b, t) => a + (b - a) * t;
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const mix = (a, b, t) => {
+  const [x, y] = [hex(a), hex(b)];
+  return `rgb(${x.map((v, i) => Math.round(lerp(v, y[i], t))).join(",")})`;
+};
 
-/** Arco no sentido horário de a0 a a1 com ponta de seta no fim. */
-function arrowArc(cx, cy, r, a0, a1, width, color) {
-  const [x0, y0] = pt(cx, cy, r, a0);
-  const [x1, y1] = pt(cx, cy, r, a1);
-  const large = a1 - a0 > 180 ? 1 : 0;
-  // Ponta: triângulo centrado no fim do arco, apontando na tangente horária.
-  const tip = pt(cx, cy, r, a1 + 16);
-  const outer = pt(cx, cy, r + width * 0.95, a1 - 2);
-  const inner = pt(cx, cy, r - width * 0.95, a1 - 2);
-  return `
-    <path d="M${f(x0)} ${f(y0)} A${r} ${r} 0 ${large} 1 ${f(x1)} ${f(y1)}"
-      fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round"/>
-    <path d="M${f(outer[0])} ${f(outer[1])} L${f(tip[0])} ${f(tip[1])} L${f(inner[0])} ${f(inner[1])} Z"
-      fill="${color}" stroke="${color}" stroke-width="${width * 0.2}" stroke-linejoin="round"/>`;
+// ---- Faceted egg ("gem egg"): original shape, not based on any in-game art ----
+
+/** Point on an egg outline: narrower at the top, rounder at the bottom. */
+function eggPoint(cx, cy, w, h, deg, scale = 1) {
+  const a = (deg * Math.PI) / 180; // 0° = top, clockwise
+  const width = w * (1 - 0.14 * Math.cos(a)); // narrow top
+  const yStretch = Math.cos(a) > 0 ? h * 1.06 : h * 0.94;
+  return [cx + width * Math.sin(a) * scale, cy - yStretch * Math.cos(a) * scale];
 }
 
-/** Silhueta de personagem (cabeça + ombros), base em (x, y). */
-function person(x, y, s, fill, ring) {
-  const head = `<circle cx="${x}" cy="${y - 1.55 * s}" r="${0.62 * s}" fill="${fill}" stroke="${ring}" stroke-width="${0.16 * s}"/>`;
-  const body = `<path d="M${x - 1.05 * s} ${y + 0.55 * s}
-      C${x - 1.05 * s} ${y - 0.55 * s} ${x - 0.55 * s} ${y - 0.75 * s} ${x} ${y - 0.75 * s}
-      C${x + 0.55 * s} ${y - 0.75 * s} ${x + 1.05 * s} ${y - 0.55 * s} ${x + 1.05 * s} ${y + 0.55 * s} Z"
-      fill="${fill}" stroke="${ring}" stroke-width="${0.16 * s}" stroke-linejoin="round"/>`;
-  return body + head;
+function eggPath(cx, cy, w, h, scale = 1, steps = 96) {
+  const pts = [];
+  for (let i = 0; i < steps; i++) pts.push(eggPoint(cx, cy, w, h, (360 * i) / steps, scale));
+  return `M${pts.map(([x, y]) => `${f(x)} ${f(y)}`).join(" L")} Z`;
 }
 
-/** Símbolo (sem fundo) num quadrado de 1024. `small` = versão para 16–32 px. */
-function mark(small = false) {
-  const cx = 512, cy = 512;
-  if (small) {
-    return `
-    ${arrowArc(cx, cy, 330, 200, 318, 112, C.gold)}
-    ${arrowArc(cx, cy, 330, 20, 138, 112, C.gold)}
-    ${person(512, 690, 150, C.cream, C.ink)}`;
+/**
+ * Gem egg: three rings of vertices (outline, middle, table) joined into
+ * triangular facets, each shaded by its direction relative to a light
+ * coming from the top left.
+ */
+function gemEgg(cx, cy, w, h, { facets = 10, detail = true } = {}) {
+  const rings = detail ? [1, 0.66, 0.3] : [1, 0.48];
+  const tableShift = [-0.06 * w, -0.1 * h]; // table pulled to the top left
+  const ring = (r, k) => {
+    const offset = (k % 2) * (180 / facets);
+    return Array.from({ length: facets }, (_, i) => {
+      const [x, y] = eggPoint(cx, cy, w, h, (360 * i) / facets + offset, r);
+      const t = 1 - r; // inner rings get closer to the table centre
+      return [x + tableShift[0] * t * 1.6, y + tableShift[1] * t * 1.6];
+    });
+  };
+  const rs = rings.map((r, k) => ring(r, k));
+  const light = [-0.55, -0.83]; // from the top left
+  const shade = (pts, base) => {
+    const mx = pts.reduce((s, p) => s + p[0], 0) / pts.length - cx;
+    const my = pts.reduce((s, p) => s + p[1], 0) / pts.length - cy;
+    const len = Math.hypot(mx, my) || 1;
+    const d = (mx / len) * light[0] + (my / len) * light[1]; // -1..1
+    const t = Math.min(1, Math.max(0, 0.5 + 0.5 * d + base));
+    return t < 0.5 ? mix(C.gemDark, C.gemMid, t * 2) : mix(C.gemMid, C.gemLight, (t - 0.5) * 2);
+  };
+  const polys = [];
+  for (let k = 0; k < rs.length - 1; k++) {
+    const [outer, inner] = [rs[k], rs[k + 1]];
+    for (let i = 0; i < facets; i++) {
+      const j = (i + 1) % facets;
+      polys.push([[outer[i], outer[j], inner[i]], k * 0.08]);
+      polys.push([[outer[j], inner[j], inner[i]], k * 0.08 + 0.06]);
+    }
   }
+  const table = rs[rs.length - 1];
+  const id = `egg${Math.round(cx)}${Math.round(cy)}`;
+  const strokeW = w * (detail ? 0.012 : 0.03);
   return `
-    ${arrowArc(cx, cy, 322, 198, 320, 76, C.gold)}
-    ${arrowArc(cx, cy, 322, 18, 140, 76, C.gold)}
-    ${person(594, 584, 108, C.cream, C.ink)}
-    ${person(458, 648, 122, "url(#goldFill)", C.ink)}`;
+    <clipPath id="${id}"><path d="${eggPath(cx, cy, w, h)}"/></clipPath>
+    <g clip-path="url(#${id})">
+      <path d="${eggPath(cx, cy, w, h)}" fill="${C.gemMid}"/>
+      ${polys
+        .map(([p, base]) => `<path d="M${p.map(([x, y]) => `${f(x)} ${f(y)}`).join(" L")} Z" fill="${shade(p, base)}" stroke="${C.ink}" stroke-opacity="0.35" stroke-width="${f(strokeW)}" stroke-linejoin="round"/>`)
+        .join("")}
+      <path d="M${table.map(([x, y]) => `${f(x)} ${f(y)}`).join(" L")} Z" fill="${mix(C.gemMid, C.gemLight, 0.75)}" stroke="${C.ink}" stroke-opacity="0.3" stroke-width="${f(strokeW)}"/>
+      <ellipse cx="${f(cx - w * 0.32)}" cy="${f(cy - h * 0.42)}" rx="${f(w * 0.16)}" ry="${f(h * 0.26)}" fill="#ffffff" opacity="0.28" transform="rotate(-24 ${f(cx - w * 0.32)} ${f(cy - h * 0.42)})"/>
+    </g>
+    <path d="${eggPath(cx, cy, w, h)}" fill="none" stroke="${C.gold}" stroke-width="${f(w * (detail ? 0.05 : 0.09))}"/>`;
+}
+
+/** Four-pointed sparkle. */
+function sparkle(x, y, r, color = "#ffffff") {
+  const k = r * 0.22;
+  return `<path d="M${x} ${y - r} Q${x + k} ${y - k} ${x + r} ${y} Q${x + k} ${y + k} ${x} ${y + r} Q${x - k} ${y + k} ${x - r} ${y} Q${x - k} ${y - k} ${x} ${y - r} Z" fill="${color}"/>`;
+}
+
+/** Gold orbit with an arrow head: the "switch" around the egg. */
+function orbit(cx, cy, rx, ry, width, tilt) {
+  // Back half (behind the egg) is drawn first, front half after the egg.
+  const at = (deg) => {
+    const a = (deg * Math.PI) / 180;
+    return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)];
+  };
+  const endDeg = 128;
+  const [ex, ey] = at(endDeg);
+  // Travel direction at the end of the arc (increasing angle) and its normal.
+  const a = (endDeg * Math.PI) / 180;
+  let [dx, dy] = [-rx * Math.sin(a), ry * Math.cos(a)];
+  const len = Math.hypot(dx, dy);
+  [dx, dy] = [dx / len, dy / len];
+  const [nx, ny] = [-dy, dx];
+  const tip = [ex + dx * width * 1.9, ey + dy * width * 1.9];
+  const b1 = [ex + nx * width * 1.25, ey + ny * width * 1.25];
+  const b2 = [ex - nx * width * 1.25, ey - ny * width * 1.25];
+  const g = (body) => `<g transform="rotate(${tilt} ${cx} ${cy})">${body}</g>`;
+  const back = g(`<path d="M${cx - rx} ${cy} A${rx} ${ry} 0 0 1 ${cx + rx} ${cy}" fill="none" stroke="${C.goldDeep}" stroke-width="${width}" stroke-linecap="round"/>`);
+  const front = g(`<path d="M${cx + rx} ${cy} A${rx} ${ry} 0 0 1 ${f(ex)} ${f(ey)}" fill="none" stroke="${C.gold}" stroke-width="${width}" stroke-linecap="round"/>
+    <path d="M${f(b1[0])} ${f(b1[1])} L${f(tip[0])} ${f(tip[1])} L${f(b2[0])} ${f(b2[1])} Z" fill="${C.gold}" stroke="${C.gold}" stroke-width="${f(width * 0.35)}" stroke-linejoin="round"/>`);
+  return { back, front };
+}
+
+/** Symbol without background, 1024×1024. `small` = simplified for 16–32 px. */
+function mark(small = false) {
+  if (small) return gemEgg(512, 530, 330, 430, { facets: 6, detail: false });
+  const o = orbit(512, 600, 420, 118, 34, -10);
+  return `${o.back}${gemEgg(512, 500, 270, 360)}${o.front}${sparkle(712, 236, 46)}`;
 }
 
 function defs() {
@@ -68,25 +138,23 @@ function defs() {
       <stop offset="0" stop-color="${C.bgTop}"/>
       <stop offset="1" stop-color="${C.bgBottom}"/>
     </linearGradient>
-    <radialGradient id="glow" cx="0.5" cy="0.42" r="0.55">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.16"/>
-      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    <radialGradient id="glow" cx="0.5" cy="0.45" r="0.5">
+      <stop offset="0" stop-color="${C.gemMid}" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="${C.gemMid}" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="goldFill" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#f7e3a6"/>
-      <stop offset="1" stop-color="${C.goldDeep}"/>
-    </linearGradient>
   </defs>`;
 }
 
 function iconSvg(small = false) {
+  const inset = small ? 16 : 48;
+  const size = 1024 - inset * 2;
   const border = small
     ? ""
-    : `<rect x="62" y="62" width="900" height="900" rx="198" fill="none" stroke="${C.gold}" stroke-opacity="0.4" stroke-width="10"/>`;
+    : `<rect x="62" y="62" width="900" height="900" rx="198" fill="none" stroke="${C.gold}" stroke-opacity="0.35" stroke-width="10"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   ${defs()}
-  <rect x="${small ? 16 : 48}" y="${small ? 16 : 48}" width="${small ? 992 : 928}" height="${small ? 992 : 928}" rx="${small ? 200 : 210}" fill="url(#bg)"/>
-  <rect x="48" y="48" width="928" height="928" rx="210" fill="url(#glow)"/>
+  <rect x="${inset}" y="${inset}" width="${size}" height="${size}" rx="${small ? 200 : 210}" fill="url(#bg)"/>
+  <rect x="${inset}" y="${inset}" width="${size}" height="${size}" rx="${small ? 200 : 210}" fill="url(#glow)"/>
   ${border}
   ${mark(small)}
 </svg>`;
@@ -105,30 +173,29 @@ render(icon, 1024, "icon-1024.png");
 for (const n of [16, 24, 32]) render(iconSmall, n, `icon-small-${n}.png`);
 for (const n of [48, 64, 128, 256]) render(icon, n, `icon-${n}.png`);
 
-// Logo para a interface (só o símbolo, fundo transparente).
-writeFileSync(
-  "src/assets/logo.svg",
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">${defs()}${mark()}</svg>`,
-);
+if (process.argv.includes("--preview")) {
+  console.log("preview only");
+  process.exit(0);
+}
 
-// ---- Ícones do app ----
-// O `tauri icon` gera todos os formatos a partir da versão detalhada...
+// In-app logo (symbol only, transparent background).
+writeFileSync("src/assets/logo.svg", `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">${defs()}${mark()}</svg>`);
+
+// ---- App icons ----
+// `tauri icon` generates every format from the detailed version...
 execSync("npx tauri icon branding/icon-1024.png", { stdio: "ignore" });
 for (const d of ["android", "ios"]) rmSync(`src-tauri/icons/${d}`, { recursive: true, force: true });
 
-// ...e o .ico é refeito: 16–32 px usam a versão simplificada (legível na barra
-// de tarefas e na bandeja), 48 px ou mais usam a detalhada.
-const icoParts = [
-  ...[16, 24, 32].map((n) => [n, iconSmall]),
-  ...[48, 64, 128, 256].map((n) => [n, icon]),
-];
+// ...then the .ico is rebuilt: 16–32 px use the simplified version (readable in
+// the taskbar and tray), 48 px and up use the detailed one.
+const icoParts = [...[16, 24, 32].map((n) => [n, iconSmall]), ...[48, 64, 128, 256].map((n) => [n, icon])];
 writeFileSync("src-tauri/icons/icon.ico", ico(icoParts));
 copyFileSync(`${OUT}/icon-small-32.png`, "src-tauri/icons/32x32.png");
 copyFileSync(`${OUT}/icon-small-32.png`, "src-tauri/icons/tray.png");
 
 /**
- * Monta um .ico. Até 128 px as imagens vão como bitmap 32 bits (DIB), que
- * qualquer parte do Windows lê; 256 px vai como PNG, o formato padrão nesse tamanho.
+ * Builds an .ico. Up to 128 px images are stored as 32-bit bitmaps (DIB), which
+ * every part of Windows can read; 256 px is stored as PNG, the usual format there.
  */
 function ico(parts) {
   const images = parts.map(([n, svg]) => {
@@ -153,13 +220,13 @@ function ico(parts) {
   return Buffer.concat([header, ...images]);
 }
 
-/** Entrada de ícone em DIB: cabeçalho, pixels BGRA de baixo para cima e máscara AND vazia. */
+/** Icon entry as DIB: header, bottom-up BGRA pixels and an empty AND mask. */
 function dib(n, rgba) {
   const maskRow = Math.ceil(n / 32) * 4;
   const buf = Buffer.alloc(40 + n * n * 4 + maskRow * n);
   buf.writeUInt32LE(40, 0);
   buf.writeInt32LE(n, 4);
-  buf.writeInt32LE(n * 2, 8); // altura dobrada: imagem + máscara
+  buf.writeInt32LE(n * 2, 8); // doubled height: image + mask
   buf.writeUInt16LE(1, 12);
   buf.writeUInt16LE(32, 14);
   buf.writeUInt32LE(n * n * 4 + maskRow * n, 20);
@@ -176,10 +243,10 @@ function dib(n, rgba) {
   return buf;
 }
 
-// ---- Imagens do instalador (NSIS pede BMP 24 bits) ----
+// ---- Installer images (NSIS wants 24-bit BMP) ----
 const FONT = "Segoe UI, Helvetica Neue, Arial, sans-serif";
 
-/** Conteúdo do ícone sem a tag <svg> nem os <defs> (já declarados no documento de fora). */
+/** Icon content without the <svg> tag or <defs> (declared by the outer document). */
 function iconBody() {
   return iconSvg()
     .replace(/^<svg[^>]*>/, "")
@@ -188,21 +255,20 @@ function iconBody() {
 }
 
 function sidebarSvg() {
-  // 164x314, à esquerda nas telas de boas-vindas e conclusão.
+  // 164×314, on the left of the welcome and finish pages.
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 164 314" width="164" height="314">
   ${defs()}
   <rect width="164" height="314" fill="url(#bg)"/>
   <rect width="164" height="314" fill="url(#glow)"/>
-  <g transform="translate(22 40) scale(0.117)">${iconBody()}</g>
-  <text x="82" y="200" text-anchor="middle" font-family="${FONT}" font-size="17" font-weight="700" fill="${C.cream}">Organizador</text>
-  <text x="82" y="222" text-anchor="middle" font-family="${FONT}" font-size="17" font-weight="700" fill="${C.cream}">de Contas</text>
-  <rect x="52" y="236" width="60" height="3" rx="1.5" fill="${C.gold}"/>
-  <text x="82" y="262" text-anchor="middle" font-family="${FONT}" font-size="11" fill="${C.gold}">multi-conta · Dofus 3</text>
+  <g transform="translate(22 46) scale(0.117)">${iconBody()}</g>
+  <text x="82" y="214" text-anchor="middle" font-family="${FONT}" font-size="24" font-weight="700" fill="${C.cream}">Domanage</text>
+  <rect x="52" y="230" width="60" height="3" rx="1.5" fill="${C.gold}"/>
+  <text x="82" y="256" text-anchor="middle" font-family="${FONT}" font-size="11" fill="${C.gold}">multi-account organizer</text>
 </svg>`;
 }
 
 function headerSvg() {
-  // 150x57, no canto do cabeçalho branco das demais telas.
+  // 150×57, in the corner of the white header on the other pages.
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 57" width="150" height="57">
   ${defs()}
   <rect width="150" height="57" fill="#ffffff"/>
@@ -210,7 +276,7 @@ function headerSvg() {
 </svg>`;
 }
 
-/** Renderiza e grava como BMP 24 bits (compondo a transparência sobre branco). */
+/** Renders and writes a 24-bit BMP (alpha composited over white). */
 function bmp(svg, file) {
   const img = new Resvg(svg, { font: { loadSystemFonts: true } }).render();
   const { width: w, height: h, pixels } = img;
@@ -236,7 +302,7 @@ function bmp(svg, file) {
     }
   }
   writeFileSync(file, buf);
-  // Prévia em PNG, para conferir sem abrir o instalador.
+  // PNG preview, to check without opening the installer.
   const name = file.split("/").pop().replace(/\.bmp$/, ".png");
   writeFileSync(`${OUT}/installer-${name}`, img.asPng());
 }

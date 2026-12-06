@@ -1,34 +1,34 @@
-# Junta os arquivos de uma versão do Windows em release/:
-#   Organizador-de-Contas_<versão>_x64-setup.exe     (instalador)
-#   Organizador-de-Contas_<versão>_x64-portable.zip  (portátil)
-# Rode depois de `npm run tauri build`.
+# Collects the Windows release files into release/:
+#   Domanage_<version>_x64-setup.exe     (installer)
+#   Domanage_<version>_x64-portable.zip  (portable)
+# Run after `npm run tauri build`.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $version = (Get-Content "$root\src-tauri\tauri.conf.json" -Raw | ConvertFrom-Json).version
-$name = "Organizador-de-Contas_${version}_x64"
+$name = "Domanage_${version}_x64"
 $target = "$root\src-tauri\target\release"
 $out = "$root\release"
 
-$exe = "$target\Organizador de Contas.exe"
-$setup = Get-ChildItem "$target\bundle\nsis\*_${version}_x64-setup.exe" | Select-Object -First 1
-if (-not (Test-Path $exe) -or -not $setup) { throw "Build da versão $version não encontrado. Rode: npm run tauri build" }
+$exe = "$target\Domanage.exe"
+$setup = Get-ChildItem "$target\bundle\nsis\Domanage_${version}_x64-setup.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not (Test-Path $exe) -or -not $setup) { throw "Build for version $version not found. Run: npm run tauri build" }
 
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 New-Item -ItemType Directory $out | Out-Null
 Copy-Item $setup.FullName "$out\$name-setup.exe"
 
-# Portátil: o mesmo .exe + portable.txt (é esse arquivo que ativa o modo portátil).
-$stage = "$out\stage\Organizador de Contas"
+# Portable: the same .exe + portable.txt (that file turns portable mode on).
+$stage = "$out\stage\Domanage"
 New-Item -ItemType Directory $stage -Force | Out-Null
 Copy-Item $exe $stage
 @"
-Organizador de Contas $version, versão portátil
+Domanage $version (portable)
 
-Este arquivo ativa o modo portátil: a configuração fica na pasta "dados",
-ao lado do executável, e nada é gravado na pasta do usuário.
-Apague este arquivo para usar a configuração da versão instalada.
+This file turns on portable mode: settings are kept in the "data" folder
+next to the executable, and nothing is written to your user profile.
+Delete this file to use the installed version's settings instead.
 
-Requisito: WebView2 (já vem no Windows 11).
+Requires WebView2 (included with Windows 11).
 "@ | Set-Content "$stage\portable.txt" -Encoding utf8
 Compress-Archive -Path $stage -DestinationPath "$out\$name-portable.zip"
 Remove-Item "$out\stage" -Recurse -Force

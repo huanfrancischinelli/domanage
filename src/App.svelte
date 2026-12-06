@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api, prettyHotkey, type Account, type Snapshot, type SortMode } from "./lib/api";
+  import { resolveLocale, setLocale, t } from "./lib/i18n.svelte";
   import Settings from "./lib/Settings.svelte";
   import logo from "./assets/logo.svg";
 
@@ -17,21 +18,28 @@
     };
   });
 
-  const MODES: { id: SortMode; label: string }[] = [
-    { id: "manual", label: "Manual" },
-    { id: "initiative", label: "Iniciativa" },
-    { id: "combat", label: "Combate" },
-  ];
+  const MODES = ["manual", "initiative", "combat"] as const;
+
+  // Applies the language and tells the backend which one is shown (tray menu).
+  let sentLocale = "";
+  $effect(() => {
+    const pref = snap?.config.language;
+    if (!pref) return;
+    const resolved = resolveLocale(pref);
+    setLocale(resolved);
+    if (resolved !== sentLocale) {
+      sentLocale = resolved;
+      api.setLanguage(pref, resolved);
+    }
+  });
 
   let mode = $derived(snap?.config.sortMode ?? "manual");
   let canDrag = $derived(mode !== "initiative");
 
   function modeHint(m: SortMode, turnDetection: boolean): string {
-    if (m === "manual") return "Arraste as contas para definir a ordem.";
-    if (m === "initiative") return "Ordenado pela iniciativa informada, da maior para a menor.";
-    return turnDetection
-      ? "A ordem é aprendida sozinha pela sequência de turnos no combate. Você ainda pode arrastar."
-      : "Aprendizado pelo combate ainda não disponível neste sistema.";
+    if (m === "manual") return t("sort.hint.manual");
+    if (m === "initiative") return t("sort.hint.initiative");
+    return turnDetection ? t("sort.hint.combat") : t("sort.hint.combatUnavailable");
   }
 
   function drop(target: Account) {
@@ -53,12 +61,13 @@
   <header>
     <div class="brand">
       <img src={logo} alt="" width="26" height="26" />
-      <h1>Contas</h1>
+      <h1>{t("app.title")}</h1>
     </div>
     <button
       type="button"
       class="ghost icon"
-      aria-label="Configurações"
+      aria-label={t("app.settings")}
+      title={t("app.settings")}
       aria-pressed={showSettings}
       onclick={() => (showSettings = !showSettings)}
     >
@@ -67,7 +76,7 @@
   </header>
 
   {#if !snap}
-    <p class="muted">Carregando…</p>
+    <p class="muted">{t("app.loading")}</p>
   {:else if showSettings}
     <Settings
       config={snap.config}
@@ -77,16 +86,16 @@
       onclose={() => (showSettings = false)}
     />
   {:else}
-    <div class="modes" role="radiogroup" aria-label="Ordenação">
+    <div class="modes" role="radiogroup" aria-label={t("sort.label")}>
       {#each MODES as m}
         <button
           type="button"
           role="radio"
-          aria-checked={mode === m.id}
-          class:active={mode === m.id}
-          onclick={() => api.setSortMode(m.id)}
+          aria-checked={mode === m}
+          class:active={mode === m}
+          onclick={() => api.setSortMode(m)}
         >
-          {m.label}
+          {t(`sort.${m}`)}
         </button>
       {/each}
     </div>
@@ -94,11 +103,8 @@
 
     {#if snap.accounts.length === 0}
       <div class="empty">
-        <p><strong>Nenhuma janela do Dofus encontrada.</strong></p>
-        <p class="muted">
-          Abra os clientes do jogo; eles aparecem aqui sozinhos. Se não aparecerem, confira o
-          nome do processo nas configurações (atual: {snap.config.processNames.join(", ")}).
-        </p>
+        <p><strong>{t("empty.title")}</strong></p>
+        <p class="muted">{t("empty.body", { names: snap.config.processNames.join(", ") })}</p>
       </div>
     {:else}
       <ul class="list">
@@ -123,24 +129,24 @@
             }}
           >
             {#if canDrag}<span class="grip" aria-hidden="true">⋮⋮</span>{/if}
-            <button type="button" class="slot" title="Focar esta conta" onclick={() => api.focus(a.id)}>
+            <button type="button" class="slot" title={t("account.focus")} onclick={() => api.focus(a.id)}>
               <kbd>{prettyHotkey(a.hotkey)}</kbd>
               <span class="who">
                 <span class="name">
-                  {a.character ?? "Conectando…"}
-                  {#if a.turn}<span class="badge">vez</span>{/if}
+                  {a.character ?? t("account.connecting")}
+                  {#if a.turn}<span class="badge">{t("account.turnBadge")}</span>{/if}
                 </span>
                 <span class="class">{a.class ?? (a.character ? "" : a.title)}</span>
               </span>
             </button>
             {#if a.character}
-              <label class="ini" title="Iniciativa">
+              <label class="ini" title={t("account.initiative")}>
                 <span aria-hidden="true">⚡</span>
                 <input
                   type="number"
                   min="0"
                   placeholder="—"
-                  aria-label={`Iniciativa de ${a.character}`}
+                  aria-label={t("account.initiativeOf", { name: a.character })}
                   value={a.initiative ?? ""}
                   onchange={(e) => setInitiative(a, e.currentTarget.value)}
                 />
@@ -153,8 +159,7 @@
 
     {#if snap.hotkeys.errors.length > 0 && !snap.hotkeys.paused}
       <p class="warn" role="alert">
-        Não foi possível reservar {snap.hotkeys.errors.map(prettyHotkey).join(", ")}: outro programa
-        já usa essa tecla. Feche esse programa ou escolha outro atalho nas configurações.
+        {t("hotkeys.conflict", { keys: snap.hotkeys.errors.map(prettyHotkey).join(", ") })}
       </p>
     {/if}
 
@@ -163,11 +168,11 @@
         <span class="dot" aria-hidden="true"></span>
         <span>
           {#if snap.hotkeys.paused}
-            Atalhos pausados: as teclas funcionam normalmente nos outros programas.
+            {t("hotkeys.paused")}
           {:else if snap.config.hotkeyScope === "always"}
-            Atalhos ativos e exclusivos do organizador.
+            {t("hotkeys.activeExclusive")}
           {:else}
-            Atalhos ativos enquanto uma janela do Dofus estiver em foco.
+            {t("hotkeys.activeFocused")}
           {/if}
         </span>
         <button
@@ -175,14 +180,14 @@
           class="ghost small"
           onclick={() => api.setHotkeysPaused(!snap!.hotkeys.paused)}
         >
-          {snap.hotkeys.paused ? "Retomar" : "Pausar"}
+          {snap.hotkeys.paused ? t("hotkeys.resume") : t("hotkeys.pause")}
         </button>
       </div>
       <div class="links">
         <button type="button" class="link" onclick={() => api.setOverlayVisible(!snap!.config.showOverlay)}>
-          {snap.config.showOverlay ? "Ocultar barra flutuante" : "Mostrar barra flutuante"}
+          {snap.config.showOverlay ? t("overlay.hide") : t("overlay.show")}
         </button>
-        <span class="muted">Fechar esta janela mantém o app na bandeja.</span>
+        <span class="muted">{t("app.trayHint")}</span>
       </div>
     </footer>
   {/if}

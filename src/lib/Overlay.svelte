@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
   import { api, prettyHotkey, type Snapshot } from "./api";
+  import { resolveLocale, setLocale, t } from "./i18n.svelte";
 
   let snap = $state<Snapshot | null>(null);
   let bar: HTMLDivElement | undefined = $state();
@@ -10,7 +11,7 @@
     api.snapshot().then((s) => (snap = s));
     const un = api.onSnapshot((s) => (snap = s));
 
-    // A janela acompanha o tamanho do conteúdo.
+    // The window follows the size of its content.
     const win = getCurrentWindow();
     const ro = new ResizeObserver(() => {
       if (!bar) return;
@@ -24,12 +25,17 @@
     };
   });
 
+  // Follows the language chosen in the main window.
+  $effect(() => {
+    if (snap) setLocale(resolveLocale(snap.config.language));
+  });
+
   let vertical = $derived(snap?.config.overlayVertical ?? false);
   let opacity = $derived(snap?.config.overlayOpacity ?? 0.92);
 </script>
 
 <div class="bar" class:vertical bind:this={bar} style:opacity>
-  <div class="grip" data-tauri-drag-region title="Arraste para mover">
+  <div class="grip" data-tauri-drag-region title={t("overlay.drag")}>
     <span data-tauri-drag-region>⋮⋮</span>
   </div>
   {#each snap?.accounts ?? [] as a (a.id)}
@@ -37,7 +43,7 @@
       type="button"
       class:focused={a.focused}
       class:turn={a.turn}
-      title={a.turn ? `Vez de ${a.character ?? "conta"}` : (a.character ?? a.title)}
+      title={a.turn ? t("overlay.turnOf", { name: a.character ?? a.title }) : (a.character ?? a.title)}
       onclick={() => api.focus(a.id)}
     >
       <kbd>{prettyHotkey(a.hotkey)}</kbd>

@@ -67,7 +67,7 @@ pub fn list_windows(process_names: &[String]) -> Vec<RawWindow> {
             if !IsWindowVisible(hwnd).as_bool() {
                 continue;
             }
-            // Só janelas principais (sem dono), como as que aparecem no Alt+Tab.
+            // Only main (unowned) windows, like the ones shown in Alt+Tab.
             if GetWindow(hwnd, GW_OWNER).is_ok_and(|o| !o.is_invalid()) {
                 continue;
             }
@@ -117,8 +117,8 @@ pub fn focus(id: u64) -> bool {
             return true;
         }
 
-        // O Windows bloqueia SetForegroundWindow de processos em segundo plano.
-        // Contorno 1: compartilhar a fila de entrada com a janela em foco.
+        // Windows blocks SetForegroundWindow from background processes.
+        // Workaround 1: share the input queue with the focused window.
         let fg_thread = GetWindowThreadProcessId(GetForegroundWindow(), None);
         let me = GetCurrentThreadId();
         let attached = fg_thread != 0 && fg_thread != me && AttachThreadInput(me, fg_thread, true).as_bool();
@@ -131,7 +131,7 @@ pub fn focus(id: u64) -> bool {
             return true;
         }
 
-        // Contorno 2: um toque na tecla Alt libera a troca de foco.
+        // Workaround 2: a tap on the Alt key unlocks the focus change.
         keybd_event(VK_MENU.0 as u8, 0, KEYEVENTF_EXTENDEDKEY, 0);
         keybd_event(VK_MENU.0 as u8, 0, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, 0);
         let _ = SetForegroundWindow(hwnd);
@@ -139,7 +139,7 @@ pub fn focus(id: u64) -> bool {
     }
 }
 
-// ---- Pedidos de atenção (janela piscando na barra de tarefas) ----
+// ---- Attention requests (window flashing in the taskbar) ----
 
 const HSHELL_FLASH: usize = 0x8006; // HSHELL_REDRAW | HSHELL_HIGHBIT
 
@@ -157,8 +157,8 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
     DefWindowProcW(hwnd, msg, wparam, lparam)
 }
 
-/// Cria uma janela oculta registrada como "shell hook" para receber
-/// HSHELL_FLASH, que o Windows envia quando uma janela pisca.
+/// Creates a hidden window registered as a "shell hook" to receive
+/// HSHELL_FLASH, which Windows sends when a window flashes.
 pub fn start_attention_listener(cb: AttentionCallback) -> bool {
     if CALLBACK.set(cb).is_err() {
         return false;
@@ -169,7 +169,7 @@ pub fn start_attention_listener(cb: AttentionCallback) -> bool {
             let _ = tx.send(false);
             return;
         };
-        let class = w!("OrganizadorContasShellHook");
+        let class = w!("DomanageShellHook");
         let wc = WNDCLASSW {
             lpfnWndProc: Some(wndproc),
             hInstance: module.into(),

@@ -1,4 +1,4 @@
-//! Plataforma sem suporte: o app abre, mas não encontra janelas.
+//! Unsupported platform: the app opens but finds no windows.
 
 use super::{AttentionCallback, Foreground, RawWindow};
 

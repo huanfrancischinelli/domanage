@@ -1,4 +1,4 @@
-//! Barra flutuante: janela pequena, sempre no topo, com um botão por conta.
+//! Floating bar: a small always-on-top window with one button per account.
 
 use tauri::{AppHandle, Manager, PhysicalPosition};
 
@@ -7,7 +7,7 @@ use crate::state::AppState;
 
 pub const LABEL: &str = "overlay";
 
-/// Coloca a barra na posição salva ou, se não houver, no topo da tela principal.
+/// Puts the bar at its saved position or, if none, at the top of the primary screen.
 pub fn restore_position(app: &AppHandle) {
     let Some(w) = app.get_webview_window(LABEL) else { return };
     let saved = app.state::<AppState>().0.lock().unwrap().config.overlay_position;
@@ -24,8 +24,8 @@ pub fn restore_position(app: &AppHandle) {
     let _ = w.set_position(pos);
 }
 
-/// Mostra ou esconde a barra. Mostrar uma janela no Windows rouba o foco,
-/// então devolve o foco ao jogo se ele estava em uma conta.
+/// Shows or hides the bar. Showing a window on Windows steals focus, so
+/// focus is given back to the game if an account had it.
 pub fn set_visible(app: &AppHandle, visible: bool) {
     let Some(w) = app.get_webview_window(LABEL) else { return };
     if !visible {

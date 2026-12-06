@@ -1,6 +1,6 @@
-//! Detecção de turno: quando chega a vez de um personagem, o Dofus faz a janela
-//! pedir atenção (piscar na barra de tarefas). Com isso dá para focar a conta
-//! automaticamente e aprender a ordem de iniciativa dentro do combate.
+//! Turn detection: when a character's turn starts, Dofus makes its window
+//! request attention (flash in the taskbar). This lets the app focus the
+//! account automatically and learn the initiative order within a fight.
 
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
@@ -9,7 +9,7 @@ use crate::config::SortMode;
 use crate::state::{self, AppState};
 use crate::{hotkeys, platform};
 
-/// Sem turnos por esse tempo, considera que o combate acabou.
+/// With no turns for this long, the fight is considered over.
 const FIGHT_GAP: Duration = Duration::from_secs(180);
 
 #[derive(Default)]
@@ -19,10 +19,10 @@ pub struct TurnLearner {
 }
 
 impl TurnLearner {
-    /// Registra o turno de `key`. `prev_fg` é a conta que estava em foco antes:
-    /// a janela em foco não pisca, então quem estava jogando é quem acabou de
-    /// jogar o turno anterior. Retorna a ordem de uma rodada completa quando
-    /// um personagem joga pela segunda vez.
+    /// Records `key`'s turn. `prev_fg` is the account that had focus before:
+    /// the focused window does not flash, so whoever was being played just
+    /// played the previous turn. Returns the order of a complete round when a
+    /// character plays for the second time.
     pub fn on_turn(&mut self, key: String, prev_fg: Option<String>) -> Option<Vec<String>> {
         let now = Instant::now();
         if self.last.is_none_or(|t| now.duration_since(t) > FIGHT_GAP) {
@@ -44,7 +44,7 @@ impl TurnLearner {
     }
 }
 
-/// Reordena só os personagens da rodada, mantendo os outros nas suas posições.
+/// Reorders only the characters of the round, keeping the others in place.
 pub fn apply_round(order: &mut Vec<String>, round: &[String]) {
     for k in round {
         if !order.contains(k) {
@@ -112,7 +112,7 @@ mod tests {
     #[test]
     fn learns_round_with_focused_first_player() {
         let mut l = TurnLearner::default();
-        // Jogando em A; B pisca, depois C; na rodada seguinte A pisca.
+        // Playing A; B flashes, then C; in the next round A flashes.
         assert_eq!(l.on_turn("B".into(), Some("A".into())), None);
         assert_eq!(l.on_turn("C".into(), Some("B".into())), None);
         assert_eq!(l.on_turn("A".into(), Some("C".into())), Some(s(&["A", "B", "C"])));

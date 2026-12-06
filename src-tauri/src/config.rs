@@ -4,21 +4,21 @@ use std::{collections::HashMap, fs, path::Path};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SortMode {
-    /// Ordem definida arrastando na lista.
+    /// Order set by dragging in the list.
     #[default]
     Manual,
-    /// Maior iniciativa (informada pelo usuário) primeiro.
+    /// Highest initiative (entered by the user) first.
     Initiative,
-    /// Ordem aprendida pela sequência de turnos no combate.
+    /// Order learned from the turn sequence in fights.
     Combat,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum HotkeyScope {
-    /// Atalhos só ficam registrados enquanto uma janela do Dofus está em foco.
+    /// Hotkeys are only registered while a Dofus window has focus.
     DofusFocused,
-    /// Atalhos ficam reservados para o app o tempo todo (exclusivos).
+    /// Hotkeys are reserved for the app at all times (exclusive).
     #[default]
     Always,
 }
@@ -26,23 +26,25 @@ pub enum HotkeyScope {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Config {
-    /// Ordem dos personagens (chave = nome do personagem).
+    /// "auto" (system language) or a language code: fr, en, es, pt, de, it.
+    pub language: String,
+    /// Character order (key = character name).
     pub order: Vec<String>,
     pub initiative: HashMap<String, u32>,
     pub sort_mode: SortMode,
-    /// Atalho de cada posição (índice 0 = 1ª conta). String vazia = sem atalho.
+    /// Hotkey for each slot (index 0 = 1st account). Empty string = none.
     pub slot_hotkeys: Vec<String>,
     pub next_hotkey: String,
     pub prev_hotkey: String,
     pub hotkey_scope: HotkeyScope,
     pub auto_focus_turn: bool,
-    /// Nomes de processo do cliente (sem extensão, sem diferenciar maiúsculas).
+    /// Game process names (no extension, case-insensitive).
     pub process_names: Vec<String>,
     pub show_overlay: bool,
     pub overlay_vertical: bool,
-    /// 0.3 a 1.0
+    /// 0.3 to 1.0
     pub overlay_opacity: f64,
-    /// Posição física (pixels) da barra flutuante; None = topo da tela principal.
+    /// Physical position (pixels) of the overlay; None = top of the primary screen.
     pub overlay_position: Option<(i32, i32)>,
     pub launch_at_login: bool,
 }
@@ -50,6 +52,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
+            language: "auto".into(),
             order: Vec::new(),
             initiative: HashMap::new(),
             sort_mode: SortMode::Manual,
@@ -68,11 +71,25 @@ impl Default for Config {
     }
 }
 
-pub fn load(path: &Path) -> Config {
-    fs::read_to_string(path)
+/// Loads the config; if there is none yet, copies it from `legacy` (the folder
+/// used before the app was renamed).
+pub fn load(path: &Path, legacy: Option<&Path>) -> Config {
+    if !path.exists() {
+        if let Some(old) = legacy.filter(|p| p.is_file()) {
+            if let Some(dir) = path.parent() {
+                let _ = fs::create_dir_all(dir);
+            }
+            let _ = fs::copy(old, path);
+        }
+    }
+    let mut config: Config = fs::read_to_string(path)
         .ok()
         .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    // Older versions could save pre-login titles ("Dofus 3.x") as characters.
+    config.order.retain(|k| crate::state::is_character_name(k));
+    config.initiative.retain(|k, _| crate::state::is_character_name(k));
+    config
 }
 
 pub fn save(path: &Path, config: &Config) {
@@ -82,9 +99,9 @@ pub fn save(path: &Path, config: &Config) {
     match serde_json::to_string_pretty(config) {
         Ok(json) => {
             if let Err(e) = fs::write(path, json) {
-                eprintln!("falha ao salvar configuração: {e}");
+                eprintln!("failed to save config: {e}");
             }
         }
-        Err(e) => eprintln!("falha ao serializar configuração: {e}"),
+        Err(e) => eprintln!("failed to serialize config: {e}"),
     }
 }

@@ -3,15 +3,16 @@ use tauri::{AppHandle, Manager};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
 
 use crate::config::Config;
+use crate::error::{AppError, AppResult};
 use crate::platform;
 use crate::state::{Action, AppState};
 
-pub fn parse(s: &str) -> Result<Shortcut, String> {
-    Shortcut::from_str(s).map_err(|e| format!("Atalho inválido \"{s}\": {e}"))
+pub fn parse(s: &str) -> AppResult<Shortcut> {
+    Shortcut::from_str(s).map_err(|_| AppError::InvalidHotkey { hotkey: s.to_string() })
 }
 
-/// Valida os atalhos da configuração (formato e duplicados).
-pub fn validate(config: &Config) -> Result<(), String> {
+/// Validates the hotkeys in the config (format and duplicates).
+pub fn validate(config: &Config) -> AppResult<()> {
     let mut seen: Vec<(u32, &str)> = Vec::new();
     let all = config
         .slot_hotkeys
@@ -21,7 +22,7 @@ pub fn validate(config: &Config) -> Result<(), String> {
     for s in all {
         let id = parse(s)?.id();
         if let Some((_, other)) = seen.iter().find(|(i, _)| *i == id) {
-            return Err(format!("Atalho repetido: \"{s}\" e \"{other}\""));
+            return Err(AppError::DuplicateHotkey { first: other.to_string(), second: s.to_string() });
         }
         seen.push((id, s));
     }
@@ -37,8 +38,8 @@ fn bindings_for(config: &Config) -> Vec<(String, Shortcut, Action)> {
         .collect()
 }
 
-/// Registra (ou libera) os atalhos globais. Não pode ser chamado na thread
-/// principal nem com o estado travado: o plugin despacha para a thread principal.
+/// Registers (or releases) the global hotkeys. Must not be called on the main
+/// thread nor with the state locked: the plugin dispatches to the main thread.
 pub fn apply(app: &AppHandle, active: bool) {
     let wanted = {
         let st = app.state::<AppState>();
@@ -47,7 +48,7 @@ pub fn apply(app: &AppHandle, active: bool) {
     };
     let gs = app.global_shortcut();
     if let Err(e) = gs.unregister_all() {
-        eprintln!("falha ao liberar atalhos: {e}");
+        eprintln!("failed to release hotkeys: {e}");
     }
     let mut registered = Vec::new();
     let mut errors = Vec::new();
@@ -55,7 +56,7 @@ pub fn apply(app: &AppHandle, active: bool) {
         match gs.register(sc) {
             Ok(()) => registered.push((sc.id(), action)),
             Err(e) => {
-                eprintln!("falha ao registrar atalho {name}: {e}");
+                eprintln!("failed to register hotkey {name}: {e}");
                 errors.push(name);
             }
         }
@@ -66,7 +67,7 @@ pub fn apply(app: &AppHandle, active: bool) {
         s.bindings = registered;
         s.hotkeys_active = active;
         s.hotkeys_dirty = false;
-        // Sem atalhos ativos não há o que reportar; mantém o último resultado.
+        // With no active hotkeys there is nothing to report; keep the last result.
         if active && s.hotkey_errors != errors {
             s.hotkey_errors = errors;
             true
@@ -116,13 +117,30 @@ pub fn set_paused(app: &AppHandle, paused: bool) {
     crate::state::emit_snapshot(app);
 }
 
-/// Foca uma janela e já atualiza o foco conhecido (sem esperar o próximo tick).
+/// Focuses a window and updates the known focus right away (without waiting for the next tick).
 pub fn focus(app: &AppHandle, id: u64) -> bool {
     let ok = platform::focus(id);
     if ok {
         app.state::<AppState>().0.lock().unwrap().foreground = Some(id);
     }
     ok
+}
+
+/// "KeyA" -> "A", "Digit1" -> "1", "Control+F1" -> "Ctrl+F1" (for the tray menu).
+pub fn pretty(h: &str) -> String {
+    h.split('+')
+        .map(|p| {
+            let p = p.strip_prefix("Key").filter(|r| r.len() == 1).unwrap_or(p);
+            let p = p.strip_prefix("Digit").unwrap_or(p);
+            match p {
+                "Control" => "Ctrl",
+                "Super" => "Cmd",
+                other => other,
+            }
+            .to_string()
+        })
+        .collect::<Vec<_>>()
+        .join("+")
 }
 
 #[cfg(test)]
@@ -140,6 +158,13 @@ mod tests {
     fn rejects_duplicates() {
         let mut c = Config::default();
         c.next_hotkey = "F3".into();
-        assert!(validate(&c).unwrap_err().contains("repetido"));
+        assert!(matches!(validate(&c), Err(AppError::DuplicateHotkey { .. })));
+    }
+
+    #[test]
+    fn prettifies_hotkeys() {
+        assert_eq!(pretty("Control+KeyA"), "Ctrl+A");
+        assert_eq!(pretty("Digit1"), "1");
+        assert_eq!(pretty("F5"), "F5");
     }
 }

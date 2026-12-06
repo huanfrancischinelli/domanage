@@ -1,7 +1,9 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { api, type Config, type Settings } from "./api";
+  import { api, errorMessage, type Config, type Settings } from "./api";
+  import { t } from "./i18n.svelte";
   import HotkeyInput from "./HotkeyInput.svelte";
+  import LanguagePicker from "./LanguagePicker.svelte";
 
   let {
     config,
@@ -17,7 +19,7 @@
     onclose: () => void;
   } = $props();
 
-  // Cópia local editável; só vai para o backend ao salvar.
+  // Editable local copy; only sent to the backend on save.
   const initial: Settings = untrack(() => ({
     slotHotkeys: Array.from({ length: 8 }, (_, i) => config.slotHotkeys[i] ?? ""),
     nextHotkey: config.nextHotkey,
@@ -45,7 +47,7 @@
       });
       onclose();
     } catch (e) {
-      error = String(e);
+      error = errorMessage(e);
     } finally {
       saving = false;
     }
@@ -53,95 +55,92 @@
 </script>
 
 <section class="settings">
-  <h2>Atalhos das contas</h2>
+  <!-- The language applies right away (it is not part of "Save"). -->
+  <h2>{t("settings.language")}</h2>
+  <LanguagePicker value={config.language} onchange={(l) => api.setLanguage(l, l)} />
+
+  <h2>{t("settings.slotHotkeys")}</h2>
   <div class="grid">
     {#each form.slotHotkeys as _, i}
       <label>
-        <span>Conta {i + 1}</span>
-        <HotkeyInput bind:value={form.slotHotkeys[i]} label={`conta ${i + 1}`} />
+        <span>{t("settings.account", { n: i + 1 })}</span>
+        <HotkeyInput bind:value={form.slotHotkeys[i]} label={t("settings.account", { n: i + 1 })} />
       </label>
     {/each}
   </div>
 
-  <h2>Navegação</h2>
+  <h2>{t("settings.navigation")}</h2>
   <div class="grid">
     <label>
-      <span>Próxima conta</span>
-      <HotkeyInput bind:value={form.nextHotkey} label="próxima conta" />
+      <span>{t("settings.next")}</span>
+      <HotkeyInput bind:value={form.nextHotkey} label={t("settings.next")} />
     </label>
     <label>
-      <span>Conta anterior</span>
-      <HotkeyInput bind:value={form.prevHotkey} label="conta anterior" />
+      <span>{t("settings.prev")}</span>
+      <HotkeyInput bind:value={form.prevHotkey} label={t("settings.prev")} />
     </label>
   </div>
 
-  <h2>Quando os atalhos funcionam</h2>
+  <h2>{t("settings.scope")}</h2>
   <label class="radio">
     <input type="radio" bind:group={form.hotkeyScope} value="always" />
     <span>
-      Sempre, exclusivos do organizador <em>(recomendado)</em><br />
-      <em>Enquanto o app estiver aberto, essas teclas não chegam a nenhum outro programa. Use
-        "Pausar atalhos" para liberá-las temporariamente.</em>
+      {t("settings.scopeAlways")} <em>{t("settings.recommended")}</em><br />
+      <em>{t("settings.scopeAlwaysHint")}</em>
     </span>
   </label>
   <label class="radio">
     <input type="radio" bind:group={form.hotkeyScope} value="dofusFocused" />
-    <span>Só com uma janela do Dofus em foco</span>
+    <span>{t("settings.scopeFocused")}</span>
   </label>
 
-  <h2>Turnos</h2>
+  <h2>{t("settings.turns")}</h2>
   <label class="radio" class:disabled={!turnDetection}>
     <input type="checkbox" bind:checked={form.autoFocusTurn} disabled={!turnDetection} />
-    <span>Focar automaticamente a conta quando chegar o turno dela</span>
+    <span>{t("settings.autoFocus")}</span>
   </label>
-  <p class="hint">
-    {#if turnDetection}
-      Ative no Dofus a notificação de início de turno: o app detecta quando a janela pisca.
-    {:else}
-      Detecção de turno ainda não disponível neste sistema.
-    {/if}
-  </p>
+  <p class="hint">{turnDetection ? t("settings.turnHint") : t("settings.turnUnavailable")}</p>
 
-  <h2>Barra flutuante</h2>
+  <h2>{t("settings.overlay")}</h2>
   <label class="radio">
     <input type="checkbox" bind:checked={form.showOverlay} />
-    <span>Mostrar a barra sempre no topo enquanto houver contas abertas</span>
+    <span>{t("settings.overlayShow")}</span>
   </label>
   <label class="radio">
     <input type="checkbox" bind:checked={form.overlayVertical} />
-    <span>Barra na vertical</span>
+    <span>{t("settings.overlayVertical")}</span>
   </label>
   <label class="stack">
-    <span>Opacidade: {Math.round(form.overlayOpacity * 100)}%</span>
+    <span>{t("settings.overlayOpacity", { value: Math.round(form.overlayOpacity * 100) })}</span>
     <input type="range" min="0.3" max="1" step="0.05" bind:value={form.overlayOpacity} />
   </label>
   <div>
     <button type="button" class="ghost small" onclick={() => api.resetOverlayPosition()}>
-      Voltar a barra para o topo da tela
+      {t("settings.overlayReset")}
     </button>
   </div>
 
-  <h2>Sistema</h2>
+  <h2>{t("settings.system")}</h2>
   <label class="radio">
     <input type="checkbox" bind:checked={form.launchAtLogin} />
-    <span>Iniciar junto com o sistema (abre minimizado na bandeja)</span>
+    <span>{t("settings.launchAtLogin")}</span>
   </label>
 
-  <h2>Avançado</h2>
+  <h2>{t("settings.advanced")}</h2>
   <label class="stack">
-    <span>Nomes do processo do jogo (separados por vírgula)</span>
+    <span>{t("settings.processNames")}</span>
     <input type="text" bind:value={processText} spellcheck="false" />
   </label>
 
   <p class="hint">
-    {portable ? "Modo portátil. " : ""}Configuração salva em <code>{configPath}</code>
+    {portable ? `${t("settings.portable")} ` : ""}{t("settings.configPath")} <code>{configPath}</code>
   </p>
 
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
   <div class="actions">
-    <button type="button" class="ghost" onclick={onclose}>Cancelar</button>
-    <button type="button" class="primary" onclick={save} disabled={saving}>Salvar</button>
+    <button type="button" class="ghost" onclick={onclose}>{t("settings.cancel")}</button>
+    <button type="button" class="primary" onclick={save} disabled={saving}>{t("settings.save")}</button>
   </div>
 </section>
 

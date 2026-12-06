@@ -1,5 +1,5 @@
-//! macOS: implementação real vem na fase do Mac (Acessibilidade + NSRunningApplication).
-//! Por enquanto, compila e não encontra janelas.
+//! macOS: the real implementation comes in the macOS phase (Accessibility + NSRunningApplication).
+//! For now it compiles and finds no windows.
 
 use super::{AttentionCallback, Foreground, RawWindow};
 

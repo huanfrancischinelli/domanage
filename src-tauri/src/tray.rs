@@ -7,15 +7,16 @@ use tauri::{
 };
 
 use crate::hotkeys;
-use crate::state::AccountView;
+use crate::i18n::{t, Text};
+use crate::state::{AccountView, AppState};
 
 const TRAY_ID: &str = "main";
 static LAST_MENU: Mutex<Option<Vec<String>>> = Mutex::new(None);
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
-    let menu = build_menu(app, &[], false, false)?;
+    let menu = build_menu(app, &[], false, false, "en")?;
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
-        .tooltip("Organizador de Contas")
+        .tooltip("Domanage")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| handle_menu(app, event.id().as_ref()))
@@ -29,7 +30,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
                 show_main(tray.app_handle());
             }
         });
-    // Ícone próprio para a bandeja: a versão simplificada, legível em 16–32 px.
+    // Dedicated tray icon: the simplified version, readable at 16–32 px.
     match Image::from_bytes(include_bytes!("../icons/tray.png")) {
         Ok(icon) => builder = builder.icon(icon),
         Err(_) => {
@@ -42,35 +43,42 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-fn label(a: &AccountView) -> String {
-    let name = a.character.clone().unwrap_or_else(|| "(conectando…)".into());
+fn label(a: &AccountView, locale: &str) -> String {
+    let name = a.character.clone().unwrap_or_else(|| t(locale, Text::Connecting).into());
     match &a.hotkey {
-        Some(h) => format!("{name}\t{h}"),
+        Some(h) => format!("{name}\t{}", hotkeys::pretty(h)),
         None => name,
     }
 }
 
-fn build_menu(app: &AppHandle, accounts: &[AccountView], paused: bool, overlay: bool) -> tauri::Result<Menu<Wry>> {
+fn build_menu(
+    app: &AppHandle,
+    accounts: &[AccountView],
+    paused: bool,
+    overlay: bool,
+    locale: &str,
+) -> tauri::Result<Menu<Wry>> {
+    let item = |id: &str, text: &str| MenuItem::with_id(app, id, text, true, None::<&str>);
     let menu = Menu::new(app)?;
     for a in accounts {
-        menu.append(&MenuItem::with_id(app, format!("focus:{}", a.id), label(a), true, None::<&str>)?)?;
+        menu.append(&item(&format!("focus:{}", a.id), &label(a, locale))?)?;
     }
     if !accounts.is_empty() {
         menu.append(&PredefinedMenuItem::separator(app)?)?;
     }
-    let pause_label = if paused { "Retomar atalhos" } else { "Pausar atalhos" };
-    menu.append(&MenuItem::with_id(app, "toggle-pause", pause_label, true, None::<&str>)?)?;
-    let overlay_label = if overlay { "Ocultar barra flutuante" } else { "Mostrar barra flutuante" };
-    menu.append(&MenuItem::with_id(app, "toggle-overlay", overlay_label, true, None::<&str>)?)?;
-    menu.append(&MenuItem::with_id(app, "show", "Abrir organizador", true, None::<&str>)?)?;
-    menu.append(&MenuItem::with_id(app, "quit", "Sair", true, None::<&str>)?)?;
+    let pause = if paused { Text::ResumeHotkeys } else { Text::PauseHotkeys };
+    menu.append(&item("toggle-pause", t(locale, pause))?)?;
+    let bar = if overlay { Text::HideOverlay } else { Text::ShowOverlay };
+    menu.append(&item("toggle-overlay", t(locale, bar))?)?;
+    menu.append(&item("show", t(locale, Text::OpenApp))?)?;
+    menu.append(&item("quit", t(locale, Text::Quit))?)?;
     Ok(menu)
 }
 
-/// Reconstrói o menu só quando a lista muda (não a cada troca de foco).
-pub fn update(app: &AppHandle, accounts: &[AccountView], paused: bool, overlay: bool) {
-    let mut sig: Vec<String> = accounts.iter().map(|a| format!("{}|{}", a.id, label(a))).collect();
-    sig.push(format!("paused={paused} overlay={overlay}"));
+/// Rebuilds the menu only when its content changes (not on every focus change).
+pub fn update(app: &AppHandle, accounts: &[AccountView], paused: bool, overlay: bool, locale: &str) {
+    let mut sig: Vec<String> = accounts.iter().map(|a| format!("{}|{}", a.id, label(a, locale))).collect();
+    sig.push(format!("paused={paused} overlay={overlay} locale={locale}"));
     {
         let mut last = LAST_MENU.lock().unwrap();
         if last.as_ref() == Some(&sig) {
@@ -79,11 +87,11 @@ pub fn update(app: &AppHandle, accounts: &[AccountView], paused: bool, overlay: 
         *last = Some(sig);
     }
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
-        match build_menu(app, accounts, paused, overlay) {
+        match build_menu(app, accounts, paused, overlay, locale) {
             Ok(menu) => {
                 let _ = tray.set_menu(Some(menu));
             }
-            Err(e) => eprintln!("falha ao montar menu da bandeja: {e}"),
+            Err(e) => eprintln!("failed to build tray menu: {e}"),
         }
     }
 }
@@ -92,12 +100,12 @@ fn handle_menu(app: &AppHandle, id: &str) {
     match id {
         "show" => show_main(app),
         "toggle-pause" => {
-            let paused = app.state::<crate::state::AppState>().0.lock().unwrap().hotkeys_paused;
+            let paused = app.state::<AppState>().0.lock().unwrap().hotkeys_paused;
             hotkeys::set_paused(app, !paused);
         }
         "toggle-overlay" => {
-            let st = app.state::<crate::state::AppState>();
             {
+                let st = app.state::<AppState>();
                 let mut s = st.0.lock().unwrap();
                 s.config.show_overlay = !s.config.show_overlay;
                 s.save();
