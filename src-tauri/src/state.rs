@@ -1,5 +1,9 @@
 use serde::Serialize;
-use std::{path::PathBuf, sync::Mutex, time::Instant};
+use std::{
+    path::PathBuf,
+    sync::{Mutex, MutexGuard},
+    time::Instant,
+};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::config::{self, Config, SortMode};
@@ -19,7 +23,13 @@ pub struct GameWindow {
 impl GameWindow {
     pub fn from_raw(raw: RawWindow) -> Self {
         let (character, class) = parse_title(&raw.title);
-        Self { id: raw.id, pid: raw.pid, title: raw.title, character, class }
+        Self {
+            id: raw.id,
+            pid: raw.pid,
+            title: raw.title,
+            character,
+            class,
+        }
     }
 
     /// Stable key: the character name or, before login, the PID.
@@ -148,12 +158,24 @@ impl AppState {
             overlay_save_at: None,
         }))
     }
+
+    /// Locks the state. A panic elsewhere while holding the lock must not
+    /// make every later call panic too, so a poisoned lock is recovered.
+    pub fn lock(&self) -> MutexGuard<'_, Inner> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
 }
 
 impl Inner {
     /// Open windows in the order they get their slots (F1, F2, ...).
     pub fn ordered(&self) -> Vec<GameWindow> {
-        let pos = |k: &str| self.config.order.iter().position(|o| o == k).unwrap_or(usize::MAX);
+        let pos = |k: &str| {
+            self.config
+                .order
+                .iter()
+                .position(|o| o == k)
+                .unwrap_or(usize::MAX)
+        };
         let mut v = self.windows.clone();
         match self.config.sort_mode {
             SortMode::Initiative => v.sort_by_key(|w| {
@@ -175,7 +197,12 @@ impl Inner {
                 AccountView {
                     id: w.id,
                     initiative: self.config.initiative.get(&key).copied(),
-                    hotkey: self.config.slot_hotkeys.get(slot).filter(|h| !h.is_empty()).cloned(),
+                    hotkey: self
+                        .config
+                        .slot_hotkeys
+                        .get(slot)
+                        .filter(|h| !h.is_empty())
+                        .cloned(),
                     focused: self.foreground == Some(w.id),
                     turn: self.turn.is_some_and(|(id, _)| id == w.id),
                     key,
@@ -228,11 +255,17 @@ impl Inner {
 pub fn emit_snapshot(app: &AppHandle) {
     let (snap, locale) = {
         let st = app.state::<AppState>();
-        let s = st.0.lock().unwrap();
+        let s = st.lock();
         (s.snapshot(), s.locale.clone())
     };
     let _ = app.emit("snapshot", &snap);
-    crate::tray::update(app, &snap.accounts, snap.hotkeys.paused, snap.config.show_overlay, &locale);
+    crate::tray::update(
+        app,
+        &snap.accounts,
+        snap.hotkeys.paused,
+        snap.config.show_overlay,
+        &locale,
+    );
 }
 
 #[cfg(test)]
@@ -247,7 +280,10 @@ mod tests {
         );
         assert_eq!(parse_title("Dofus"), (None, None));
         assert_eq!(parse_title("Dofus - 3.1.15.12"), (None, None));
-        assert_eq!(parse_title("Name - 3.1.15.12 - Release"), (Some("Name".into()), None));
+        assert_eq!(
+            parse_title("Name - 3.1.15.12 - Release"),
+            (Some("Name".into()), None)
+        );
         assert_eq!(parse_title("Dofus 3.7.14.18 - Release"), (None, None));
     }
 }

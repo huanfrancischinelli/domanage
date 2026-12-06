@@ -8,7 +8,9 @@ use crate::platform;
 use crate::state::{Action, AppState};
 
 pub fn parse(s: &str) -> AppResult<Shortcut> {
-    Shortcut::from_str(s).map_err(|_| AppError::InvalidHotkey { hotkey: s.to_string() })
+    Shortcut::from_str(s).map_err(|_| AppError::InvalidHotkey {
+        hotkey: s.to_string(),
+    })
 }
 
 /// Validates the hotkeys in the config (format and duplicates).
@@ -22,7 +24,10 @@ pub fn validate(config: &Config) -> AppResult<()> {
     for s in all {
         let id = parse(s)?.id();
         if let Some((_, other)) = seen.iter().find(|(i, _)| *i == id) {
-            return Err(AppError::DuplicateHotkey { first: other.to_string(), second: s.to_string() });
+            return Err(AppError::DuplicateHotkey {
+                first: other.to_string(),
+                second: s.to_string(),
+            });
         }
         seen.push((id, s));
     }
@@ -30,8 +35,15 @@ pub fn validate(config: &Config) -> AppResult<()> {
 }
 
 fn bindings_for(config: &Config) -> Vec<(String, Shortcut, Action)> {
-    let slots = config.slot_hotkeys.iter().enumerate().map(|(i, s)| (s, Action::Slot(i)));
-    let nav = [(&config.next_hotkey, Action::Next), (&config.prev_hotkey, Action::Prev)];
+    let slots = config
+        .slot_hotkeys
+        .iter()
+        .enumerate()
+        .map(|(i, s)| (s, Action::Slot(i)));
+    let nav = [
+        (&config.next_hotkey, Action::Next),
+        (&config.prev_hotkey, Action::Prev),
+    ];
     slots
         .chain(nav)
         .filter_map(|(s, action)| parse(s).ok().map(|sc| (s.clone(), sc, action)))
@@ -43,8 +55,12 @@ fn bindings_for(config: &Config) -> Vec<(String, Shortcut, Action)> {
 pub fn apply(app: &AppHandle, active: bool) {
     let wanted = {
         let st = app.state::<AppState>();
-        let s = st.0.lock().unwrap();
-        if active { bindings_for(&s.config) } else { Vec::new() }
+        let s = st.lock();
+        if active {
+            bindings_for(&s.config)
+        } else {
+            Vec::new()
+        }
     };
     let gs = app.global_shortcut();
     if let Err(e) = gs.unregister_all() {
@@ -63,7 +79,7 @@ pub fn apply(app: &AppHandle, active: bool) {
     }
     let errors_changed = {
         let st = app.state::<AppState>();
-        let mut s = st.0.lock().unwrap();
+        let mut s = st.lock();
         s.bindings = registered;
         s.hotkeys_active = active;
         s.hotkeys_dirty = false;
@@ -83,8 +99,13 @@ pub fn apply(app: &AppHandle, active: bool) {
 pub fn on_shortcut(app: &AppHandle, shortcut: &Shortcut) {
     let target = {
         let st = app.state::<AppState>();
-        let s = st.0.lock().unwrap();
-        let Some(action) = s.bindings.iter().find(|(id, _)| *id == shortcut.id()).map(|(_, a)| *a) else {
+        let s = st.lock();
+        let Some(action) = s
+            .bindings
+            .iter()
+            .find(|(id, _)| *id == shortcut.id())
+            .map(|(_, a)| *a)
+        else {
             return;
         };
         let ordered = s.ordered();
@@ -110,7 +131,7 @@ pub fn on_shortcut(app: &AppHandle, shortcut: &Shortcut) {
 pub fn set_paused(app: &AppHandle, paused: bool) {
     {
         let st = app.state::<AppState>();
-        let mut s = st.0.lock().unwrap();
+        let mut s = st.lock();
         s.hotkeys_paused = paused;
         s.hotkeys_dirty = true;
     }
@@ -121,7 +142,7 @@ pub fn set_paused(app: &AppHandle, paused: bool) {
 pub fn focus(app: &AppHandle, id: u64) -> bool {
     let ok = platform::focus(id);
     if ok {
-        app.state::<AppState>().0.lock().unwrap().foreground = Some(id);
+        app.state::<AppState>().lock().foreground = Some(id);
     }
     ok
 }
@@ -149,16 +170,32 @@ mod tests {
 
     #[test]
     fn accepts_codes_recorded_by_the_ui() {
-        for s in ["F1", "F8", "KeyA", "Digit1", "Numpad3", "Tab", "Backquote", "Control+F1", "Alt+Shift+KeyQ", "Super+Digit2"] {
+        for s in [
+            "F1",
+            "F8",
+            "KeyA",
+            "Digit1",
+            "Numpad3",
+            "Tab",
+            "Backquote",
+            "Control+F1",
+            "Alt+Shift+KeyQ",
+            "Super+Digit2",
+        ] {
             assert!(parse(s).is_ok(), "{s}");
         }
     }
 
     #[test]
     fn rejects_duplicates() {
-        let mut c = Config::default();
-        c.next_hotkey = "F3".into();
-        assert!(matches!(validate(&c), Err(AppError::DuplicateHotkey { .. })));
+        let c = Config {
+            next_hotkey: "F3".into(),
+            ..Default::default()
+        };
+        assert!(matches!(
+            validate(&c),
+            Err(AppError::DuplicateHotkey { .. })
+        ));
     }
 
     #[test]

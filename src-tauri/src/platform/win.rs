@@ -10,9 +10,6 @@ use windows::Win32::System::Threading::{
     AttachThreadInput, GetCurrentThreadId, OpenProcess, QueryFullProcessImageNameW,
     PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
 };
-use windows::Win32::UI::Input::KeyboardAndMouse::{
-    keybd_event, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, VK_MENU,
-};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 use super::{matches_process, AttentionCallback, Foreground, RawWindow};
@@ -36,7 +33,8 @@ fn process_path(pid: u32) -> Option<String> {
         let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
         let mut buf = [0u16; 1024];
         let mut len = buf.len() as u32;
-        let res = QueryFullProcessImageNameW(h, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len);
+        let res =
+            QueryFullProcessImageNameW(h, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len);
         let _ = CloseHandle(h);
         res.ok()?;
         Some(String::from_utf16_lossy(&buf[..len as usize]))
@@ -88,7 +86,11 @@ pub fn list_windows(process_names: &[String]) -> Vec<RawWindow> {
         if title.is_empty() {
             continue;
         }
-        out.push(RawWindow { id: id_from(hwnd), pid, title });
+        out.push(RawWindow {
+            id: id_from(hwnd),
+            pid,
+            title,
+        });
     }
     out
 }
@@ -98,7 +100,10 @@ pub fn foreground() -> Option<Foreground> {
     if hwnd.is_invalid() {
         return None;
     }
-    Some(Foreground { id: id_from(hwnd), pid: window_pid(hwnd) })
+    Some(Foreground {
+        id: id_from(hwnd),
+        pid: window_pid(hwnd),
+    })
 }
 
 pub fn focus(id: u64) -> bool {
@@ -118,23 +123,18 @@ pub fn focus(id: u64) -> bool {
         }
 
         // Windows blocks SetForegroundWindow from background processes.
-        // Workaround 1: share the input queue with the focused window.
+        // Workaround: share the input queue with the focused window. The app
+        // never sends synthetic keys or clicks, so there is no "Alt tap" trick:
+        // if Windows still refuses, the window just flashes in the taskbar.
         let fg_thread = GetWindowThreadProcessId(GetForegroundWindow(), None);
         let me = GetCurrentThreadId();
-        let attached = fg_thread != 0 && fg_thread != me && AttachThreadInput(me, fg_thread, true).as_bool();
+        let attached =
+            fg_thread != 0 && fg_thread != me && AttachThreadInput(me, fg_thread, true).as_bool();
         let _ = BringWindowToTop(hwnd);
         let _ = SetForegroundWindow(hwnd);
         if attached {
             let _ = AttachThreadInput(me, fg_thread, false);
         }
-        if GetForegroundWindow() == hwnd {
-            return true;
-        }
-
-        // Workaround 2: a tap on the Alt key unlocks the focus change.
-        keybd_event(VK_MENU.0 as u8, 0, KEYEVENTF_EXTENDEDKEY, 0);
-        keybd_event(VK_MENU.0 as u8, 0, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, 0);
-        let _ = SetForegroundWindow(hwnd);
         GetForegroundWindow() == hwnd
     }
 }

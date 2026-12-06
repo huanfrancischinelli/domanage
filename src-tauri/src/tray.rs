@@ -44,7 +44,10 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
 }
 
 fn label(a: &AccountView, locale: &str) -> String {
-    let name = a.character.clone().unwrap_or_else(|| t(locale, Text::Connecting).into());
+    let name = a
+        .character
+        .clone()
+        .unwrap_or_else(|| t(locale, Text::Connecting).into());
     match &a.hotkey {
         Some(h) => format!("{name}\t{}", hotkeys::pretty(h)),
         None => name,
@@ -66,9 +69,17 @@ fn build_menu(
     if !accounts.is_empty() {
         menu.append(&PredefinedMenuItem::separator(app)?)?;
     }
-    let pause = if paused { Text::ResumeHotkeys } else { Text::PauseHotkeys };
+    let pause = if paused {
+        Text::ResumeHotkeys
+    } else {
+        Text::PauseHotkeys
+    };
     menu.append(&item("toggle-pause", t(locale, pause))?)?;
-    let bar = if overlay { Text::HideOverlay } else { Text::ShowOverlay };
+    let bar = if overlay {
+        Text::HideOverlay
+    } else {
+        Text::ShowOverlay
+    };
     menu.append(&item("toggle-overlay", t(locale, bar))?)?;
     menu.append(&item("show", t(locale, Text::OpenApp))?)?;
     menu.append(&item("quit", t(locale, Text::Quit))?)?;
@@ -76,11 +87,20 @@ fn build_menu(
 }
 
 /// Rebuilds the menu only when its content changes (not on every focus change).
-pub fn update(app: &AppHandle, accounts: &[AccountView], paused: bool, overlay: bool, locale: &str) {
-    let mut sig: Vec<String> = accounts.iter().map(|a| format!("{}|{}", a.id, label(a, locale))).collect();
+pub fn update(
+    app: &AppHandle,
+    accounts: &[AccountView],
+    paused: bool,
+    overlay: bool,
+    locale: &str,
+) {
+    let mut sig: Vec<String> = accounts
+        .iter()
+        .map(|a| format!("{}|{}", a.id, label(a, locale)))
+        .collect();
     sig.push(format!("paused={paused} overlay={overlay} locale={locale}"));
     {
-        let mut last = LAST_MENU.lock().unwrap();
+        let mut last = LAST_MENU.lock().unwrap_or_else(|e| e.into_inner());
         if last.as_ref() == Some(&sig) {
             return;
         }
@@ -100,13 +120,13 @@ fn handle_menu(app: &AppHandle, id: &str) {
     match id {
         "show" => show_main(app),
         "toggle-pause" => {
-            let paused = app.state::<AppState>().0.lock().unwrap().hotkeys_paused;
+            let paused = app.state::<AppState>().lock().hotkeys_paused;
             hotkeys::set_paused(app, !paused);
         }
         "toggle-overlay" => {
             {
                 let st = app.state::<AppState>();
-                let mut s = st.0.lock().unwrap();
+                let mut s = st.lock();
                 s.config.show_overlay = !s.config.show_overlay;
                 s.save();
             }
@@ -114,7 +134,10 @@ fn handle_menu(app: &AppHandle, id: &str) {
         }
         "quit" => app.exit(0),
         _ => {
-            if let Some(win) = id.strip_prefix("focus:").and_then(|n| n.parse::<u64>().ok()) {
+            if let Some(win) = id
+                .strip_prefix("focus:")
+                .and_then(|n| n.parse::<u64>().ok())
+            {
                 hotkeys::focus(app, win);
             }
         }
