@@ -45,7 +45,10 @@ fn run_tick(
     let fg = platform::foreground();
     let scanned = if tick.is_multiple_of(SCAN_EVERY) {
         let names = app.state::<AppState>().lock().config.process_names.clone();
-        Some((platform::list_windows(&names), platform::accessibility_granted()))
+        Some((
+            platform::list_windows(&names),
+            platform::accessibility_granted(),
+        ))
     } else {
         None
     };

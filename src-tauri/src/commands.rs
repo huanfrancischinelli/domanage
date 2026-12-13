@@ -3,8 +3,8 @@ use tauri::{AppHandle, State};
 
 use crate::config::{HotkeyScope, SortMode};
 use crate::error::{AppError, AppResult};
-use crate::{hotkeys, platform};
 use crate::state::{self, AppState, Snapshot};
+use crate::{hotkeys, platform};
 
 pub const LANGUAGES: [&str; 6] = ["fr", "en", "es", "pt", "de", "it"];
 
