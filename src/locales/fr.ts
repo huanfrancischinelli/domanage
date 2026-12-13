@@ -85,4 +85,17 @@ export const fr: Messages = {
   "error.noProcessNames": "Indiquez au moins un nom de processus.",
   "error.autostart": "Impossible de modifier le lancement au démarrage : {detail}",
   "error.unknown": "Une erreur est survenue : {detail}",
+
+  "update.available": "La version {version} est disponible.",
+  "update.install": "Mettre à jour et redémarrer",
+  "update.installing": "Mise à jour…",
+  "update.download": "Télécharger",
+  "settings.updates": "Mises à jour",
+  "settings.checkUpdates": "Rechercher les mises à jour automatiquement",
+  "settings.checkNow": "Vérifier maintenant",
+  "settings.checking": "Vérification…",
+  "settings.upToDate": "Vous avez la dernière version ({version}).",
+  "settings.version": "Version {version}",
+  "settings.openLogs": "Ouvrir le dossier des journaux",
+  "error.update": "Impossible de mettre à jour : {detail}",
 };

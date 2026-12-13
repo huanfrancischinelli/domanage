@@ -82,6 +82,19 @@ export const en = {
   "error.noProcessNames": "Enter at least one process name.",
   "error.autostart": "Could not change launch at startup: {detail}",
   "error.unknown": "Something went wrong: {detail}",
+
+  "update.available": "Version {version} is available.",
+  "update.install": "Update and restart",
+  "update.installing": "Updating…",
+  "update.download": "Download",
+  "settings.updates": "Updates",
+  "settings.checkUpdates": "Check for updates automatically",
+  "settings.checkNow": "Check now",
+  "settings.checking": "Checking…",
+  "settings.upToDate": "You have the latest version ({version}).",
+  "settings.version": "Version {version}",
+  "settings.openLogs": "Open logs folder",
+  "error.update": "Could not update: {detail}",
 } as const;
 
 export type MessageKey = keyof typeof en;

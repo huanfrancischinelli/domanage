@@ -111,7 +111,7 @@ pub fn update(
             Ok(menu) => {
                 let _ = tray.set_menu(Some(menu));
             }
-            Err(e) => eprintln!("failed to build tray menu: {e}"),
+            Err(e) => log::error!("failed to build tray menu: {e}"),
         }
     }
 }

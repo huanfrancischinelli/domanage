@@ -85,4 +85,17 @@ export const it: Messages = {
   "error.noProcessNames": "Indica almeno un nome di processo.",
   "error.autostart": "Impossibile modificare l'avvio automatico: {detail}",
   "error.unknown": "Qualcosa è andato storto: {detail}",
+
+  "update.available": "È disponibile la versione {version}.",
+  "update.install": "Aggiorna e riavvia",
+  "update.installing": "Aggiornamento…",
+  "update.download": "Scarica",
+  "settings.updates": "Aggiornamenti",
+  "settings.checkUpdates": "Cerca aggiornamenti automaticamente",
+  "settings.checkNow": "Controlla ora",
+  "settings.checking": "Controllo…",
+  "settings.upToDate": "Hai l'ultima versione ({version}).",
+  "settings.version": "Versione {version}",
+  "settings.openLogs": "Apri la cartella dei log",
+  "error.update": "Impossibile aggiornare: {detail}",
 };

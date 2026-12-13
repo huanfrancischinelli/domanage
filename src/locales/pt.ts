@@ -85,4 +85,17 @@ export const pt: Messages = {
   "error.noProcessNames": "Informe ao menos um nome de processo.",
   "error.autostart": "Não foi possível alterar a inicialização com o sistema: {detail}",
   "error.unknown": "Algo deu errado: {detail}",
+
+  "update.available": "A versão {version} está disponível.",
+  "update.install": "Atualizar e reiniciar",
+  "update.installing": "Atualizando…",
+  "update.download": "Baixar",
+  "settings.updates": "Atualizações",
+  "settings.checkUpdates": "Procurar atualizações automaticamente",
+  "settings.checkNow": "Verificar agora",
+  "settings.checking": "Verificando…",
+  "settings.upToDate": "Você está na versão mais recente ({version}).",
+  "settings.version": "Versão {version}",
+  "settings.openLogs": "Abrir pasta de logs",
+  "error.update": "Não foi possível atualizar: {detail}",
 };

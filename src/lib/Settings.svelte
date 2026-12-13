@@ -10,12 +10,14 @@
     turnDetection,
     portable,
     configPath,
+    version,
     onclose,
   }: {
     config: Config;
     turnDetection: boolean;
     portable: boolean;
     configPath: string;
+    version: string;
     onclose: () => void;
   } = $props();
 
@@ -31,7 +33,23 @@
     overlayVertical: config.overlayVertical,
     overlayOpacity: config.overlayOpacity,
     launchAtLogin: config.launchAtLogin,
+    checkUpdates: config.checkUpdates,
   }));
+  let checking = $state(false);
+  let checkResult = $state("");
+
+  async function checkNow() {
+    checking = true;
+    checkResult = "";
+    try {
+      const found = await api.checkUpdate();
+      checkResult = found ? t("update.available", { version: found.version }) : t("settings.upToDate", { version });
+    } catch (e) {
+      checkResult = errorMessage(e);
+    } finally {
+      checking = false;
+    }
+  }
   let form = $state(initial);
   let processText = $state(initial.processNames.join(", "));
   let error = $state("");
@@ -126,6 +144,18 @@
     <span>{t("settings.launchAtLogin")}</span>
   </label>
 
+  <h2>{t("settings.updates")}</h2>
+  <label class="radio">
+    <input type="checkbox" bind:checked={form.checkUpdates} />
+    <span>{t("settings.checkUpdates")}</span>
+  </label>
+  <div class="row">
+    <button type="button" class="ghost small" onclick={checkNow} disabled={checking}>
+      {checking ? t("settings.checking") : t("settings.checkNow")}
+    </button>
+    <span class="hint">{checkResult || t("settings.version", { version })}</span>
+  </div>
+
   <h2>{t("settings.advanced")}</h2>
   <label class="stack">
     <span>{t("settings.processNames")}</span>
@@ -135,6 +165,9 @@
   <p class="hint">
     {portable ? `${t("settings.portable")} ` : ""}{t("settings.configPath")} <code>{configPath}</code>
   </p>
+  <div>
+    <button type="button" class="ghost small" onclick={() => api.openLogsFolder()}>{t("settings.openLogs")}</button>
+  </div>
 
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
@@ -181,6 +214,14 @@
   }
   .disabled {
     opacity: 0.5;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .row .hint {
+    margin: 0;
   }
   .stack {
     display: flex;

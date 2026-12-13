@@ -4,12 +4,14 @@ mod config;
 mod error;
 mod hotkeys;
 mod i18n;
+mod logging;
 mod overlay;
 mod platform;
 mod portable;
 mod state;
 mod tray;
 mod turns;
+mod updater;
 mod watcher;
 
 use std::time::{Duration, Instant};
@@ -20,11 +22,15 @@ use tauri_plugin_global_shortcut::ShortcutState;
 const LEGACY_ID: &str = "dev.local.organizador-contas";
 
 pub fn run() {
+    logging::log_panics();
+    let portable_dir = portable::data_dir();
     tauri::Builder::default()
         // Must be the first plugin: a second copy only brings up the first one's window.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             tray::show_main(app);
         }))
+        .plugin(logging::plugin(portable_dir.as_deref()))
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, shortcut, event| {
@@ -63,6 +69,13 @@ pub fn run() {
             // the app shows a banner until the permission is granted.
             let granted = platform::request_accessibility();
             app.state::<state::AppState>().lock().accessibility = granted;
+            log::info!(
+                "Domanage {} on {} {} (portable: {}, accessibility: {granted})",
+                app.package_info().version,
+                std::env::consts::OS,
+                std::env::consts::ARCH,
+                portable.is_some()
+            );
 
             // Windows are created here (not by tauri.conf.json) so that, in
             // portable mode, the WebView cache also lives in the data/ folder.
@@ -74,7 +87,7 @@ pub fn run() {
                 builder.build()?;
             }
             if let Err(e) = autostart::apply(app.handle(), launch_at_login) {
-                eprintln!("{e:?}");
+                log::warn!("launch at login: {e:?}");
             }
             // Started at login: stay in the tray only.
             if !std::env::args().any(|a| a == autostart::MINIMIZED_ARG) {
@@ -84,6 +97,7 @@ pub fn run() {
             tray::create(app.handle())?;
             turns::start(app.handle().clone());
             watcher::start(app.handle().clone());
+            updater::start(app.handle().clone());
             Ok(())
         })
         .on_window_event(|window, event| match event {
@@ -113,6 +127,10 @@ pub fn run() {
             commands::set_overlay_visible,
             commands::reset_overlay_position,
             commands::open_accessibility_settings,
+            commands::open_logs_folder,
+            commands::check_update,
+            commands::install_update,
+            commands::open_releases_page,
         ])
         .run(tauri::generate_context!())
         .expect("failed to start the app");

@@ -1,12 +1,25 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { api, prettyHotkey, type Account, type Snapshot, type SortMode } from "./lib/api";
+  import { api, errorMessage, prettyHotkey, type Account, type Snapshot, type SortMode } from "./lib/api";
   import { resolveLocale, setLocale, t } from "./lib/i18n.svelte";
   import Settings from "./lib/Settings.svelte";
   import logo from "./assets/logo.svg";
 
   let snap = $state<Snapshot | null>(null);
   let showSettings = $state(false);
+  let updating = $state(false);
+  let updateError = $state("");
+
+  async function installUpdate() {
+    updating = true;
+    updateError = "";
+    try {
+      await api.installUpdate(); // restarts the app on success
+    } catch (e) {
+      updateError = errorMessage(e);
+      updating = false;
+    }
+  }
   let dragKey = $state<string | null>(null);
   let overKey = $state<string | null>(null);
 
@@ -83,9 +96,23 @@
       turnDetection={snap.capabilities.turnDetection}
       portable={snap.capabilities.portable}
       configPath={snap.capabilities.configPath}
+      version={snap.capabilities.version}
       onclose={() => (showSettings = false)}
     />
   {:else}
+    {#if snap.update}
+      <div class="update" role="status">
+        <p>{t("update.available", { version: snap.update.version })}</p>
+        {#if snap.capabilities.portable}
+          <button type="button" onclick={() => api.openReleasesPage()}>{t("update.download")}</button>
+        {:else}
+          <button type="button" class="primary" onclick={installUpdate} disabled={updating}>
+            {updating ? t("update.installing") : t("update.install")}
+          </button>
+        {/if}
+        {#if updateError}<p class="error" role="alert">{updateError}</p>{/if}
+      </div>
+    {/if}
     {#if !snap.capabilities.accessibility}
       <div class="permission" role="alert">
         <p><strong>{t("permission.title")}</strong></p>
@@ -375,6 +402,22 @@
   }
   .permission p {
     margin: 0 0 8px;
+  }
+  .update {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 14px;
+    margin-bottom: 12px;
+    background: var(--surface);
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    font-size: 13px;
+  }
+  .update p {
+    margin: 0;
   }
   footer {
     margin-top: 4px;

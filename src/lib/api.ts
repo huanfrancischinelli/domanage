@@ -6,6 +6,7 @@ export type SortMode = "manual" | "initiative" | "combat";
 export type HotkeyScope = "dofusFocused" | "always";
 
 export interface Config {
+  version: number;
   language: string;
   order: string[];
   initiative: Record<string, number>;
@@ -21,6 +22,7 @@ export interface Config {
   overlayOpacity: number;
   overlayPosition: [number, number] | null;
   launchAtLogin: boolean;
+  checkUpdates: boolean;
 }
 
 export interface Account {
@@ -40,6 +42,7 @@ export interface Snapshot {
   accounts: Account[];
   config: Config;
   capabilities: {
+    version: string;
     os: string;
     turnDetection: boolean;
     accessibility: boolean;
@@ -47,6 +50,12 @@ export interface Snapshot {
     configPath: string;
   };
   hotkeys: { paused: boolean; errors: string[] };
+  update: UpdateInfo | null;
+}
+
+export interface UpdateInfo {
+  version: string;
+  notes: string | null;
 }
 
 export type Settings = Pick<
@@ -61,6 +70,7 @@ export type Settings = Pick<
   | "overlayVertical"
   | "overlayOpacity"
   | "launchAtLogin"
+  | "checkUpdates"
 >;
 
 /** Errors returned by the backend (see src-tauri/src/error.rs). */
@@ -68,7 +78,8 @@ export type AppError =
   | { code: "invalidHotkey"; hotkey: string }
   | { code: "duplicateHotkey"; first: string; second: string }
   | { code: "noProcessNames" }
-  | { code: "autostart"; detail: string };
+  | { code: "autostart"; detail: string }
+  | { code: "update"; detail: string };
 
 export function errorMessage(e: unknown): string {
   const err = e as Partial<AppError> | null;
@@ -81,6 +92,8 @@ export function errorMessage(e: unknown): string {
       return t("error.noProcessNames");
     case "autostart":
       return t("error.autostart", { detail: err.detail ?? "" });
+    case "update":
+      return t("error.update", { detail: err.detail ?? "" });
     default:
       return t("error.unknown", { detail: String(e) });
   }
@@ -98,6 +111,10 @@ export const api = {
   setOverlayVisible: (visible: boolean) => invoke<void>("set_overlay_visible", { visible }),
   resetOverlayPosition: () => invoke<void>("reset_overlay_position"),
   openAccessibilitySettings: () => invoke<void>("open_accessibility_settings"),
+  openLogsFolder: () => invoke<void>("open_logs_folder"),
+  checkUpdate: () => invoke<UpdateInfo | null>("check_update"),
+  installUpdate: () => invoke<void>("install_update"),
+  openReleasesPage: () => invoke<void>("open_releases_page"),
   suspendHotkeys: (suspend: boolean) => invoke<void>("suspend_hotkeys", { suspend }),
   onSnapshot: (cb: (s: Snapshot) => void): Promise<UnlistenFn> =>
     listen<Snapshot>("snapshot", (e) => cb(e.payload)),

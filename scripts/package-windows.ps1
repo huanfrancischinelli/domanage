@@ -1,6 +1,7 @@
 # Collects the Windows release files into release/:
 #   Domanage_<version>_x64-setup.exe     (installer)
 #   Domanage_<version>_x64-portable.zip  (portable)
+#   Domanage_<version>_x64-setup.exe.sig (automatic updates)
 # Run after `npm run tauri build`.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -16,6 +17,9 @@ if (-not (Test-Path $exe) -or -not $setup) { throw "Build for version $version n
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 New-Item -ItemType Directory $out | Out-Null
 Copy-Item $setup.FullName "$out\$name-setup.exe"
+# Signature for automatic updates (created by the build when the signing key is set).
+$sig = "$($setup.FullName).sig"
+if (Test-Path $sig) { Copy-Item $sig "$out\$name-setup.exe.sig" } else { Write-Warning "No updater signature: set TAURI_SIGNING_PRIVATE_KEY" }
 
 # Portable: the same .exe + portable.txt (that file turns portable mode on).
 $stage = "$out\stage\Domanage"

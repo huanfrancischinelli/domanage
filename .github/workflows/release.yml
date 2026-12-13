@@ -1,6 +1,14 @@
-# Builds a GitHub release for every v* tag (created by `npm run release x.y.z`).
-# Attaches the Windows installer and portable .zip.
-# macOS will be added here once the macOS version is ready.
+# Builds a GitHub release for every v* tag (created by `npm run release x.y.z`):
+#   1. creates the release as a draft, with the notes from CHANGELOG.md;
+#   2. builds Windows (installer + portable zip) and macOS (universal .dmg) in parallel;
+#   3. writes latest.json (read by the app's updater) and publishes the release.
+# Publishing last means users and the updater never see a half-uploaded release.
+#
+# Secrets:
+#   TAURI_SIGNING_PRIVATE_KEY (required): signs the update files.
+#   APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY,
+#   APPLE_ID, APPLE_PASSWORD, APPLE_TEAM_ID (optional): sign and notarize the
+#   macOS app. Without them it is ad-hoc signed.
 name: Release
 
 on:
@@ -9,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing tag to (re)build the release for, e.g. v0.4.0"
+        description: "Existing tag to (re)build the release for, e.g. v1.0.0"
         required: true
 
 permissions:
@@ -18,12 +26,38 @@ permissions:
 concurrency:
   group: release-${{ github.event.inputs.tag || github.ref_name }}
 
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+  GH_TOKEN: ${{ github.token }}
+
 jobs:
+  draft:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+
+      - name: Check the tag matches the version
+        run: |
+          v=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          if [ "v$v" != "$TAG" ]; then
+            echo "::error::Tag $TAG does not match version $v in tauri.conf.json"
+            exit 1
+          fi
+
+      - name: Create the draft release
+        run: |
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            node scripts/release-notes.mjs "$TAG" > notes.md
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft \
+              --title "Domanage ${TAG#v}" --notes-file notes.md
+          fi
+
   windows:
+    needs: draft
     runs-on: windows-latest
-    env:
-      TAG: ${{ github.event.inputs.tag || github.ref_name }}
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -41,30 +75,96 @@ jobs:
         with:
           workspaces: src-tauri
 
-      - name: Check the tag matches the version
-        shell: bash
-        run: |
-          v=$(node -p "require('./src-tauri/tauri.conf.json').version")
-          if [ "v$v" != "$TAG" ]; then
-            echo "::error::Tag $TAG does not match version $v in tauri.conf.json"
-            exit 1
-          fi
-
       - run: npm ci
 
       - name: Build
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
         run: npm run tauri build
 
       - name: Package installer and portable zip
         run: npm run package:win
 
-      - name: Publish release
+      - name: Upload
         shell: bash
+        run: gh release upload "$TAG" release/* --clobber --repo "$GITHUB_REPOSITORY"
+
+  macos:
+    needs: draft
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: src-tauri
+
+      - run: npm ci
+
+      # Only when the Apple Developer secrets exist; otherwise the build is
+      # ad-hoc signed (bundle.macOS.signingIdentity "-").
+      - name: Use the Apple signing identity
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          node scripts/release-notes.mjs "$TAG" > notes.md
-          v="${TAG#v}"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" release/* --clobber
-          else
-            gh release create "$TAG" release/* --title "Domanage $v" --notes-file notes.md
+          if [ -z "$APPLE_CERTIFICATE" ]; then
+            echo "::warning::No Apple signing certificate: the macOS app is ad-hoc signed and not notarized."
+            exit 0
           fi
+          for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            {
+              echo "$v<<__END__"
+              printenv "$v"
+              echo "__END__"
+            } >> "$GITHUB_ENV"
+          done
+
+      - name: Build
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        run: npm run tauri build -- --target universal-apple-darwin --bundles app,dmg
+
+      - name: Package
+        run: npm run package:mac
+
+      - name: Upload
+        run: gh release upload "$TAG" release/* --clobber --repo "$GITHUB_REPOSITORY"
+
+  publish:
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+
+      - name: Write latest.json for the updater
+        run: |
+          mkdir sigs
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "*.sig" --dir sigs
+          node scripts/updater-manifest.mjs "$TAG" sigs > latest.json
+          cat latest.json
+          gh release upload "$TAG" latest.json --clobber --repo "$GITHUB_REPOSITORY"
+
+      - name: Publish the release
+        run: gh release edit "$TAG" --draft=false --latest --repo "$GITHUB_REPOSITORY"

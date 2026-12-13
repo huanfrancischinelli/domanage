@@ -85,4 +85,17 @@ export const de: Messages = {
   "error.noProcessNames": "Gib mindestens einen Prozessnamen an.",
   "error.autostart": "Der Systemstart konnte nicht geändert werden: {detail}",
   "error.unknown": "Etwas ist schiefgelaufen: {detail}",
+
+  "update.available": "Version {version} ist verfügbar.",
+  "update.install": "Aktualisieren und neu starten",
+  "update.installing": "Wird aktualisiert…",
+  "update.download": "Herunterladen",
+  "settings.updates": "Updates",
+  "settings.checkUpdates": "Automatisch nach Updates suchen",
+  "settings.checkNow": "Jetzt prüfen",
+  "settings.checking": "Wird geprüft…",
+  "settings.upToDate": "Du hast die neueste Version ({version}).",
+  "settings.version": "Version {version}",
+  "settings.openLogs": "Log-Ordner öffnen",
+  "error.update": "Update fehlgeschlagen: {detail}",
 };

@@ -27,7 +27,7 @@ pub fn start(app: AppHandle) {
                 run_tick(&app, me, tick, &mut last, &mut overlay_visible)
             }));
             if step.is_err() {
-                eprintln!("watcher tick panicked; continuing");
+                log::error!("watcher tick panicked; continuing");
             }
             tick = tick.wrapping_add(1);
             thread::sleep(TICK);
@@ -66,7 +66,12 @@ fn run_tick(
         if let Some((raw, accessibility)) = scanned {
             permission_changed = s.accessibility != accessibility;
             s.accessibility = accessibility;
-            s.windows = raw.into_iter().map(GameWindow::from_raw).collect();
+            let windows: Vec<GameWindow> = raw.into_iter().map(GameWindow::from_raw).collect();
+            if windows != s.windows {
+                let names: Vec<String> = windows.iter().map(|w| w.key()).collect();
+                log::info!("game windows: {names:?}");
+            }
+            s.windows = windows;
             if s.register_new_characters() {
                 s.save();
             }

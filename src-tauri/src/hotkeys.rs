@@ -64,7 +64,7 @@ pub fn apply(app: &AppHandle, active: bool) {
     };
     let gs = app.global_shortcut();
     if let Err(e) = gs.unregister_all() {
-        eprintln!("failed to release hotkeys: {e}");
+        log::warn!("failed to release hotkeys: {e}");
     }
     let mut registered = Vec::new();
     let mut errors = Vec::new();
@@ -72,7 +72,7 @@ pub fn apply(app: &AppHandle, active: bool) {
         match gs.register(sc) {
             Ok(()) => registered.push((sc.id(), action)),
             Err(e) => {
-                eprintln!("failed to register hotkey {name}: {e}");
+                log::warn!("failed to register hotkey {name}: {e}");
                 errors.push(name);
             }
         }
@@ -141,6 +141,9 @@ pub fn set_paused(app: &AppHandle, paused: bool) {
 /// Focuses a window and updates the known focus right away (without waiting for the next tick).
 pub fn focus(app: &AppHandle, id: u64) -> bool {
     let ok = platform::focus(id);
+    if !ok {
+        log::warn!("the system refused to focus window {id}");
+    }
     if ok {
         app.state::<AppState>().lock().foreground = Some(id);
     }

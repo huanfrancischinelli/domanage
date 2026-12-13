@@ -84,4 +84,17 @@ export const es: Messages = {
   "error.noProcessNames": "Indica al menos un nombre de proceso.",
   "error.autostart": "No se pudo cambiar el inicio con el sistema: {detail}",
   "error.unknown": "Algo salió mal: {detail}",
+
+  "update.available": "La versión {version} está disponible.",
+  "update.install": "Actualizar y reiniciar",
+  "update.installing": "Actualizando…",
+  "update.download": "Descargar",
+  "settings.updates": "Actualizaciones",
+  "settings.checkUpdates": "Buscar actualizaciones automáticamente",
+  "settings.checkNow": "Comprobar ahora",
+  "settings.checking": "Comprobando…",
+  "settings.upToDate": "Tienes la última versión ({version}).",
+  "settings.version": "Versión {version}",
+  "settings.openLogs": "Abrir carpeta de registros",
+  "error.update": "No se pudo actualizar: {detail}",
 };
