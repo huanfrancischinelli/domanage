@@ -16,6 +16,11 @@ export const de: Messages = {
     "Die Reihenfolge wird automatisch aus der Zugreihenfolge im Kampf gelernt. Du kannst trotzdem ziehen.",
   "sort.hint.combatUnavailable": "Das Lernen im Kampf ist auf diesem System noch nicht verfügbar.",
 
+  "permission.title": "Domanage unter Bedienungshilfen erlauben",
+  "permission.body":
+    "macOS braucht diese Berechtigung, damit Domanage die Charakternamen lesen und zwischen den Dofus-Fenstern wechseln kann. Aktiviere Domanage unter Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen.",
+  "permission.open": "Systemeinstellungen öffnen",
+
   "empty.title": "Kein Dofus-Fenster gefunden.",
   "empty.body":
     "Öffne die Spielclients: Sie erscheinen hier automatisch. Falls nicht, prüfe den Prozessnamen in den Einstellungen (aktuell: {names}).",

@@ -86,6 +86,13 @@
       onclose={() => (showSettings = false)}
     />
   {:else}
+    {#if !snap.capabilities.accessibility}
+      <div class="permission" role="alert">
+        <p><strong>{t("permission.title")}</strong></p>
+        <p>{t("permission.body")}</p>
+        <button type="button" onclick={() => api.openAccessibilitySettings()}>{t("permission.open")}</button>
+      </div>
+    {/if}
     <div class="modes" role="radiogroup" aria-label={t("sort.label")}>
       {#each MODES as m}
         <button
@@ -357,6 +364,17 @@
   }
   .empty p {
     margin: 4px 0;
+  }
+  .permission {
+    padding: 12px 14px;
+    margin-bottom: 12px;
+    background: var(--surface);
+    border: 1px solid var(--gold);
+    border-radius: 8px;
+    font-size: 13px;
+  }
+  .permission p {
+    margin: 0 0 8px;
   }
   footer {
     margin-top: 4px;

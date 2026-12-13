@@ -135,7 +135,7 @@ src/                      UI (Svelte)
   locales/                Translations (en is the source)
 src-tauri/src/            Backend (Rust)
   platform/win.rs         Windows: list/focus windows, turn detection
-  platform/mac.rs         macOS (in progress)
+  platform/mac.rs         macOS: list/focus windows (Accessibility)
   watcher.rs              Loop tracking windows, focus, hotkeys and the bar
   hotkeys.rs              Global hotkey registration
   turns.rs                Turn tracking and fight order learning
@@ -155,6 +155,6 @@ Settings location:
 | Platform | Status |
 |---|---|
 | Windows | Working |
-| macOS | In progress: the app opens but does not find windows yet. It will use the Accessibility permission. |
+| macOS | Window detection, hotkeys, floating bar and tray. Needs the Accessibility permission (System Settings → Privacy & Security → Accessibility). Turn detection is not available yet. |
 
 Domanage is not affiliated with or endorsed by Ankama. Dofus is a registered trademark of Ankama.

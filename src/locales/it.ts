@@ -16,6 +16,11 @@ export const it: Messages = {
     "L'ordine viene appreso automaticamente dall'ordine dei turni in combattimento. Puoi comunque trascinare.",
   "sort.hint.combatUnavailable": "L'apprendimento in combattimento non è ancora disponibile su questo sistema.",
 
+  "permission.title": "Consenti Domanage in Accessibilità",
+  "permission.body":
+    "macOS ha bisogno di questa autorizzazione perché Domanage legga i nomi dei personaggi e passi da una finestra di Dofus all'altra. Attiva Domanage in Impostazioni di Sistema → Privacy e sicurezza → Accessibilità.",
+  "permission.open": "Apri Impostazioni di Sistema",
+
   "empty.title": "Nessuna finestra di Dofus trovata.",
   "empty.body":
     "Apri i client del gioco: compariranno qui automaticamente. Altrimenti controlla il nome del processo nelle impostazioni (attuale: {names}).",

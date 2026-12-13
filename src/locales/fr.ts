@@ -16,6 +16,11 @@ export const fr: Messages = {
     "L'ordre est appris automatiquement à partir de l'ordre des tours en combat. Vous pouvez toujours faire glisser.",
   "sort.hint.combatUnavailable": "L'apprentissage en combat n'est pas encore disponible sur ce système.",
 
+  "permission.title": "Autorisez Domanage dans Accessibilité",
+  "permission.body":
+    "macOS a besoin de cette autorisation pour que Domanage lise le nom des personnages et passe d'une fenêtre Dofus à l'autre. Activez Domanage dans Réglages Système → Confidentialité et sécurité → Accessibilité.",
+  "permission.open": "Ouvrir les Réglages Système",
+
   "empty.title": "Aucune fenêtre Dofus trouvée.",
   "empty.body":
     "Ouvrez les clients du jeu : ils apparaissent ici automatiquement. Sinon, vérifiez le nom du processus dans les paramètres (actuel : {names}).",

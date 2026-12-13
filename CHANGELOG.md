@@ -4,6 +4,9 @@ All notable changes to this project. The format is based on [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Added
+- macOS support: Dofus windows are detected with their character names, and hotkeys, the floating bar and the tray switch between them. macOS asks for the Accessibility permission on first launch; until it is granted, the app shows a banner with a button that opens the right System Settings page. Turn detection is still Windows only.
+
 ## [0.4.1] - 2026-12-06
 
 ### Security

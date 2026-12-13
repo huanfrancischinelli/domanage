@@ -14,6 +14,11 @@ export const en = {
   "sort.hint.combat": "The order is learned automatically from the turn order in fights. You can still drag.",
   "sort.hint.combatUnavailable": "Learning from fights is not available on this system yet.",
 
+  "permission.title": "Allow Domanage in Accessibility",
+  "permission.body":
+    "macOS needs this permission so Domanage can read the character names and switch between Dofus windows. Turn on Domanage in System Settings → Privacy & Security → Accessibility.",
+  "permission.open": "Open System Settings",
+
   "empty.title": "No Dofus window found.",
   "empty.body":
     "Open the game clients; they show up here automatically. If they don't, check the process name in the settings (current: {names}).",

@@ -33,6 +33,18 @@ pub fn matches_process(exe_name: &str, names: &[String]) -> bool {
     })
 }
 
+/// Only macOS needs a permission (Accessibility) to read and focus windows.
+#[cfg(not(target_os = "macos"))]
+pub fn accessibility_granted() -> bool {
+    true
+}
+#[cfg(not(target_os = "macos"))]
+pub fn request_accessibility() -> bool {
+    true
+}
+#[cfg(not(target_os = "macos"))]
+pub fn open_accessibility_settings() {}
+
 #[cfg(windows)]
 mod win;
 #[cfg(windows)]

@@ -81,6 +81,8 @@ pub struct AccountView {
 pub struct Capabilities {
     pub os: &'static str,
     pub turn_detection: bool,
+    /// macOS: the Accessibility permission was granted (always true elsewhere).
+    pub accessibility: bool,
     pub portable: bool,
     pub config_path: String,
 }
@@ -126,6 +128,7 @@ pub struct Inner {
     pub hotkeys_paused: bool,
     pub hotkey_errors: Vec<String>,
     pub turn_detection: bool,
+    pub accessibility: bool,
     pub portable: bool,
     /// UI language actually in use (resolved by the interface), for the tray menu.
     pub locale: String,
@@ -152,6 +155,7 @@ impl AppState {
             hotkeys_paused: false,
             hotkey_errors: Vec::new(),
             turn_detection: false,
+            accessibility: true,
             portable,
             locale: "en".into(),
             turn: None,
@@ -222,6 +226,7 @@ impl Inner {
             capabilities: Capabilities {
                 os: std::env::consts::OS,
                 turn_detection: self.turn_detection,
+                accessibility: self.accessibility,
                 portable: self.portable,
                 config_path: self.config_path.display().to_string(),
             },

@@ -15,6 +15,11 @@ export const es: Messages = {
   "sort.hint.combat": "El orden se aprende solo a partir del orden de turnos en combate. Aún puedes arrastrar.",
   "sort.hint.combatUnavailable": "El aprendizaje en combate aún no está disponible en este sistema.",
 
+  "permission.title": "Permite Domanage en Accesibilidad",
+  "permission.body":
+    "macOS necesita este permiso para que Domanage lea los nombres de los personajes y cambie entre las ventanas de Dofus. Activa Domanage en Ajustes del Sistema → Privacidad y seguridad → Accesibilidad.",
+  "permission.open": "Abrir Ajustes del Sistema",
+
   "empty.title": "No se encontró ninguna ventana de Dofus.",
   "empty.body":
     "Abre los clientes del juego: aparecerán aquí automáticamente. Si no, revisa el nombre del proceso en los ajustes (actual: {names}).",

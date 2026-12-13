@@ -39,7 +39,13 @@ export interface Account {
 export interface Snapshot {
   accounts: Account[];
   config: Config;
-  capabilities: { os: string; turnDetection: boolean; portable: boolean; configPath: string };
+  capabilities: {
+    os: string;
+    turnDetection: boolean;
+    accessibility: boolean;
+    portable: boolean;
+    configPath: string;
+  };
   hotkeys: { paused: boolean; errors: string[] };
 }
 
@@ -91,6 +97,7 @@ export const api = {
   setHotkeysPaused: (paused: boolean) => invoke<void>("set_hotkeys_paused", { paused }),
   setOverlayVisible: (visible: boolean) => invoke<void>("set_overlay_visible", { visible }),
   resetOverlayPosition: () => invoke<void>("reset_overlay_position"),
+  openAccessibilitySettings: () => invoke<void>("open_accessibility_settings"),
   suspendHotkeys: (suspend: boolean) => invoke<void>("suspend_hotkeys", { suspend }),
   onSnapshot: (cb: (s: Snapshot) => void): Promise<UnlistenFn> =>
     listen<Snapshot>("snapshot", (e) => cb(e.payload)),

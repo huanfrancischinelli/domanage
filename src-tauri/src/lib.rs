@@ -59,6 +59,10 @@ pub fn run() {
             );
             let launch_at_login = config.launch_at_login;
             app.manage(state::AppState::new(config, path, portable.is_some()));
+            // macOS shows its permission dialog the first time; afterwards
+            // the app shows a banner until the permission is granted.
+            let granted = platform::request_accessibility();
+            app.state::<state::AppState>().lock().accessibility = granted;
 
             // Windows are created here (not by tauri.conf.json) so that, in
             // portable mode, the WebView cache also lives in the data/ folder.
@@ -108,6 +112,7 @@ pub fn run() {
             commands::set_hotkeys_paused,
             commands::set_overlay_visible,
             commands::reset_overlay_position,
+            commands::open_accessibility_settings,
         ])
         .run(tauri::generate_context!())
         .expect("failed to start the app");

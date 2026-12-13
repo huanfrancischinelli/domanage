@@ -3,7 +3,7 @@ use tauri::{AppHandle, State};
 
 use crate::config::{HotkeyScope, SortMode};
 use crate::error::{AppError, AppResult};
-use crate::hotkeys;
+use crate::{hotkeys, platform};
 use crate::state::{self, AppState, Snapshot};
 
 pub const LANGUAGES: [&str; 6] = ["fr", "en", "es", "pt", "de", "it"];
@@ -187,4 +187,10 @@ pub fn suspend_hotkeys(state: State<AppState>, suspend: bool) {
     let mut s = state.lock();
     s.hotkeys_suspended = suspend;
     s.hotkeys_dirty = true;
+}
+
+/// macOS: opens System Settings at Privacy & Security → Accessibility.
+#[tauri::command]
+pub fn open_accessibility_settings() {
+    platform::open_accessibility_settings();
 }
