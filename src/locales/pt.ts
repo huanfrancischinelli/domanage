@@ -16,6 +16,11 @@ export const pt: Messages = {
     "A ordem é aprendida sozinha pela sequência de turnos no combate. Você ainda pode arrastar.",
   "sort.hint.combatUnavailable": "O aprendizado pelo combate ainda não está disponível neste sistema.",
 
+  "permission.title": "Permita o Domanage em Acessibilidade",
+  "permission.body":
+    "O macOS precisa dessa permissão para o Domanage ler os nomes dos personagens e alternar entre as janelas do Dofus. Ative o Domanage em Ajustes do Sistema → Privacidade e Segurança → Acessibilidade.",
+  "permission.open": "Abrir Ajustes do Sistema",
+
   "empty.title": "Nenhuma janela do Dofus encontrada.",
   "empty.body":
     "Abra os clientes do jogo: eles aparecem aqui sozinhos. Se não aparecerem, confira o nome do processo nas configurações (atual: {names}).",
@@ -80,4 +85,17 @@ export const pt: Messages = {
   "error.noProcessNames": "Informe ao menos um nome de processo.",
   "error.autostart": "Não foi possível alterar a inicialização com o sistema: {detail}",
   "error.unknown": "Algo deu errado: {detail}",
+
+  "update.available": "A versão {version} está disponível.",
+  "update.install": "Atualizar e reiniciar",
+  "update.installing": "Atualizando…",
+  "update.download": "Baixar",
+  "settings.updates": "Atualizações",
+  "settings.checkUpdates": "Procurar atualizações automaticamente",
+  "settings.checkNow": "Verificar agora",
+  "settings.checking": "Verificando…",
+  "settings.upToDate": "Você está na versão mais recente ({version}).",
+  "settings.version": "Versão {version}",
+  "settings.openLogs": "Abrir pasta de logs",
+  "error.update": "Não foi possível atualizar: {detail}",
 };

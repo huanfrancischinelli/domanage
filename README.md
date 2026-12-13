@@ -15,6 +15,7 @@ Domanage finds your open Dofus windows and lets you switch characters with a sin
 - **Automatic detection** of Dofus windows. The character name and class are read from the window title (`Name - Class - version - Release`).
 - **Global, exclusive hotkeys**. They default to F1–F8, and any key or combination can be set. There are also next/previous account hotkeys. While the app is open, those keys work only for it. Optionally, they can be active only while a Dofus window has focus.
 - **Pause hotkeys** from the app or the tray, to give the keys back to other programs.
+- **No `fn` needed on Mac keyboards**: while the hotkeys are active, F1–F8 switch accounts without holding `fn`. Only the keys whose slot has an open account are taken; the rest keep their brightness, volume and media functions.
 - **Three sort modes**:
   - **Manual**: drag the accounts in the list.
   - **Initiative**: sorted by the initiative you enter for each account.
@@ -25,6 +26,8 @@ Domanage finds your open Dofus windows and lets you switch characters with a sin
 - **System tray**: account list, pause hotkeys, show/hide the bar. Closing the window keeps the app running.
 - **Six languages**, the ones available in Dofus: Français, English, Español, Português, Deutsch and Italiano. The app follows the system language by default.
 - **Launch at startup** (optional, off by default). It opens minimized in the tray.
+- **Automatic updates**: the app checks for new versions and installs them with one click. It can be turned off in the settings.
+- **Log file** for troubleshooting, opened from the settings.
 - **Installer or portable** version, and a single running instance.
 
 ### Turn detection
@@ -48,11 +51,14 @@ Get the latest version from the **[Releases](../../releases)** page:
 | File | What it is |
 |---|---|
 | `Domanage_<version>_x64-setup.exe` | **Installer**: Start menu shortcut and uninstaller, no admin rights needed. Settings live in `%APPDATA%`. |
-| `Domanage_<version>_x64-portable.zip` | **Portable**: unzip anywhere (even a USB drive) and run `Domanage.exe`. Settings and cache stay in the `data` folder next to it. |
+| `Domanage_<version>_x64-portable.zip` | **Portable** (Windows): unzip anywhere (even a USB drive) and run `Domanage.exe`. Settings and cache stay in the `data` folder next to it. |
+| `Domanage_<version>_universal.dmg` | **macOS** 11 or later, Apple Silicon and Intel: open it and drag Domanage to Applications. |
 
-Both use **the same executable**. What turns portable mode on is the `portable.txt` file next to the `.exe`. The installed and portable versions don't run at the same time, because the app is single-instance.
+On Windows, both use **the same executable**. What turns portable mode on is the `portable.txt` file next to the `.exe`. The installed and portable versions don't run at the same time, because the app is single-instance. The installed versions update themselves; portable copies show when a new version is out and are replaced by hand.
 
-The app is not code-signed. On first launch, Windows SmartScreen may warn you ("More info" → "Run anyway"). On macOS, Gatekeeper asks you to open it from the context menu (right-click → Open).
+On macOS, the first launch asks for the **Accessibility** permission (System Settings → Privacy & Security → Accessibility), which Domanage needs to read the character names and switch windows.
+
+The Windows build is not code-signed: on first launch, SmartScreen may warn you ("More info" → "Run anyway"). The macOS build is notarized when the release was signed with an Apple Developer certificate; otherwise Gatekeeper asks you to open it from the context menu (right-click → Open), and macOS may ask for the Accessibility permission again after each update.
 
 ## Development
 
@@ -99,7 +105,17 @@ The command:
 3. turns "Unreleased" into `## [0.4.0] - date` and adds a new empty section;
 4. commits "Release 0.4.0", creates the `v0.4.0` tag and pushes everything (`--push`).
 
-When the tag reaches GitHub, the [release workflow](.github/workflows/release.yml) builds on Windows and publishes a **Release** with the installer and the portable zip. It takes about 10 minutes. To rebuild the files for an existing tag, run the workflow manually: Actions → Release → *Run workflow*.
+When the tag reaches GitHub, the [release workflow](.github/workflows/release.yml) creates a draft release, builds Windows and macOS in parallel, writes `latest.json` (what the app's updater reads) and then publishes the release. It takes about 15 minutes. To rebuild the files for an existing tag, run the workflow manually: Actions → Release → *Run workflow*.
+
+### Signing
+
+| Secret | What it does |
+|---|---|
+| `TAURI_SIGNING_PRIVATE_KEY` | **Required.** Signs the update files; the app only installs updates signed with it. The public key is in `tauri.conf.json`. Losing the private key means installed copies can no longer be updated, so keep a backup. |
+| `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY` | Optional. A "Developer ID Application" certificate (base64 `.p12`) to sign the macOS app. |
+| `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` | Optional, with the certificate. Notarizes the app (`APPLE_PASSWORD` is an app-specific password). |
+
+Without the Apple secrets the macOS app is ad-hoc signed. It works, but Gatekeeper warns on first launch and the Accessibility permission does not survive updates.
 
 ## Visual identity
 
@@ -125,7 +141,9 @@ It produces:
 branding/                 Icon sources (SVG) and previews
 scripts/brand.mjs         Generates icons, logo and installer images
 scripts/release.mjs       Prepares a release (version, changelog, commit, tag)
-scripts/package-windows.ps1  Builds release/ (installer + portable zip)
+scripts/package-windows.ps1  Builds release/ on Windows (installer + portable zip)
+scripts/package-macos.sh  Builds release/ on macOS (.dmg + update archive)
+scripts/updater-manifest.mjs  Writes latest.json for the updater
 src/                      UI (Svelte)
   App.svelte              Main window: list, sorting, status
   lib/Overlay.svelte      Floating bar
@@ -135,7 +153,9 @@ src/                      UI (Svelte)
   locales/                Translations (en is the source)
 src-tauri/src/            Backend (Rust)
   platform/win.rs         Windows: list/focus windows, turn detection
-  platform/mac.rs         macOS (in progress)
+  platform/mac.rs         macOS: list/focus windows (Accessibility)
+  platform/mac/fnkeys.rs  macOS: F keys without fn
+  updater.rs, logging.rs  Automatic updates and the log file
   watcher.rs              Loop tracking windows, focus, hotkeys and the bar
   hotkeys.rs              Global hotkey registration
   turns.rs                Turn tracking and fight order learning
@@ -150,11 +170,17 @@ Settings location:
 - **Windows**: `%APPDATA%\app.domanage\config.json`
 - **macOS**: `~/Library/Application Support/app.domanage/config.json`
 
+Logs (`domanage.log`, a few rotated files; also opened from the settings):
+
+- **Portable**: `data\logs`, next to the executable
+- **Windows**: `%LOCALAPPDATA%\app.domanage\logs`
+- **macOS**: `~/Library/Logs/app.domanage`
+
 ## Status
 
 | Platform | Status |
 |---|---|
 | Windows | Working |
-| macOS | In progress: the app opens but does not find windows yet. It will use the Accessibility permission. |
+| macOS | Working, except turn detection (not available yet). Needs the Accessibility permission. |
 
 Domanage is not affiliated with or endorsed by Ankama. Dofus is a registered trademark of Ankama.

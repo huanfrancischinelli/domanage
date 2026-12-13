@@ -14,6 +14,11 @@ export const en = {
   "sort.hint.combat": "The order is learned automatically from the turn order in fights. You can still drag.",
   "sort.hint.combatUnavailable": "Learning from fights is not available on this system yet.",
 
+  "permission.title": "Allow Domanage in Accessibility",
+  "permission.body":
+    "macOS needs this permission so Domanage can read the character names and switch between Dofus windows. Turn on Domanage in System Settings → Privacy & Security → Accessibility.",
+  "permission.open": "Open System Settings",
+
   "empty.title": "No Dofus window found.",
   "empty.body":
     "Open the game clients; they show up here automatically. If they don't, check the process name in the settings (current: {names}).",
@@ -77,6 +82,19 @@ export const en = {
   "error.noProcessNames": "Enter at least one process name.",
   "error.autostart": "Could not change launch at startup: {detail}",
   "error.unknown": "Something went wrong: {detail}",
+
+  "update.available": "Version {version} is available.",
+  "update.install": "Update and restart",
+  "update.installing": "Updating…",
+  "update.download": "Download",
+  "settings.updates": "Updates",
+  "settings.checkUpdates": "Check for updates automatically",
+  "settings.checkNow": "Check now",
+  "settings.checking": "Checking…",
+  "settings.upToDate": "You have the latest version ({version}).",
+  "settings.version": "Version {version}",
+  "settings.openLogs": "Open logs folder",
+  "error.update": "Could not update: {detail}",
 } as const;
 
 export type MessageKey = keyof typeof en;

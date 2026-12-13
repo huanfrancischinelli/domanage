@@ -3,8 +3,8 @@ use tauri::{AppHandle, State};
 
 use crate::config::{HotkeyScope, SortMode};
 use crate::error::{AppError, AppResult};
-use crate::hotkeys;
 use crate::state::{self, AppState, Snapshot};
+use crate::{hotkeys, platform};
 
 pub const LANGUAGES: [&str; 6] = ["fr", "en", "es", "pt", "de", "it"];
 
@@ -112,6 +112,7 @@ pub struct Settings {
     overlay_vertical: bool,
     overlay_opacity: f64,
     launch_at_login: bool,
+    check_updates: bool,
 }
 
 #[tauri::command]
@@ -146,6 +147,7 @@ pub fn update_settings(
         cfg.overlay_vertical = settings.overlay_vertical;
         cfg.overlay_opacity = settings.overlay_opacity.clamp(0.3, 1.0);
         cfg.launch_at_login = settings.launch_at_login;
+        cfg.check_updates = settings.check_updates;
         crate::autostart::apply(&app, cfg.launch_at_login)?;
         s.config = cfg;
         s.hotkeys_dirty = true;
@@ -187,4 +189,30 @@ pub fn suspend_hotkeys(state: State<AppState>, suspend: bool) {
     let mut s = state.lock();
     s.hotkeys_suspended = suspend;
     s.hotkeys_dirty = true;
+}
+
+/// macOS: opens System Settings at Privacy & Security → Accessibility.
+#[tauri::command]
+pub fn open_accessibility_settings() {
+    platform::open_accessibility_settings();
+}
+
+#[tauri::command]
+pub fn open_logs_folder(app: AppHandle) {
+    crate::logging::open_dir(&app);
+}
+
+#[tauri::command]
+pub async fn check_update(app: AppHandle) -> AppResult<Option<crate::updater::UpdateInfo>> {
+    crate::updater::check(&app).await
+}
+
+#[tauri::command]
+pub async fn install_update(app: AppHandle) -> AppResult<()> {
+    crate::updater::install(&app).await
+}
+
+#[tauri::command]
+pub fn open_releases_page() {
+    crate::updater::open_releases_page();
 }

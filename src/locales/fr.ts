@@ -16,6 +16,11 @@ export const fr: Messages = {
     "L'ordre est appris automatiquement à partir de l'ordre des tours en combat. Vous pouvez toujours faire glisser.",
   "sort.hint.combatUnavailable": "L'apprentissage en combat n'est pas encore disponible sur ce système.",
 
+  "permission.title": "Autorisez Domanage dans Accessibilité",
+  "permission.body":
+    "macOS a besoin de cette autorisation pour que Domanage lise le nom des personnages et passe d'une fenêtre Dofus à l'autre. Activez Domanage dans Réglages Système → Confidentialité et sécurité → Accessibilité.",
+  "permission.open": "Ouvrir les Réglages Système",
+
   "empty.title": "Aucune fenêtre Dofus trouvée.",
   "empty.body":
     "Ouvrez les clients du jeu : ils apparaissent ici automatiquement. Sinon, vérifiez le nom du processus dans les paramètres (actuel : {names}).",
@@ -80,4 +85,17 @@ export const fr: Messages = {
   "error.noProcessNames": "Indiquez au moins un nom de processus.",
   "error.autostart": "Impossible de modifier le lancement au démarrage : {detail}",
   "error.unknown": "Une erreur est survenue : {detail}",
+
+  "update.available": "La version {version} est disponible.",
+  "update.install": "Mettre à jour et redémarrer",
+  "update.installing": "Mise à jour…",
+  "update.download": "Télécharger",
+  "settings.updates": "Mises à jour",
+  "settings.checkUpdates": "Rechercher les mises à jour automatiquement",
+  "settings.checkNow": "Vérifier maintenant",
+  "settings.checking": "Vérification…",
+  "settings.upToDate": "Vous avez la dernière version ({version}).",
+  "settings.version": "Version {version}",
+  "settings.openLogs": "Ouvrir le dossier des journaux",
+  "error.update": "Impossible de mettre à jour : {detail}",
 };

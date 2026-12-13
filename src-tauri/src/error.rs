@@ -12,6 +12,7 @@ pub enum AppError {
     DuplicateHotkey { first: String, second: String },
     NoProcessNames,
     Autostart { detail: String },
+    Update { detail: String },
 }
 
 pub type AppResult<T> = Result<T, AppError>;

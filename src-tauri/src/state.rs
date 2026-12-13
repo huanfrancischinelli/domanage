@@ -9,6 +9,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::config::{self, Config, SortMode};
 use crate::platform::RawWindow;
 use crate::turns::TurnLearner;
+use crate::updater::UpdateInfo;
 
 /// An open Dofus client window.
 #[derive(Clone, Debug, PartialEq)]
@@ -79,8 +80,11 @@ pub struct AccountView {
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Capabilities {
+    pub version: &'static str,
     pub os: &'static str,
     pub turn_detection: bool,
+    /// macOS: the Accessibility permission was granted (always true elsewhere).
+    pub accessibility: bool,
     pub portable: bool,
     pub config_path: String,
 }
@@ -101,6 +105,8 @@ pub struct Snapshot {
     pub config: Config,
     pub capabilities: Capabilities,
     pub hotkeys: HotkeyStatus,
+    /// A newer version found by the update check.
+    pub update: Option<UpdateInfo>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -126,6 +132,7 @@ pub struct Inner {
     pub hotkeys_paused: bool,
     pub hotkey_errors: Vec<String>,
     pub turn_detection: bool,
+    pub accessibility: bool,
     pub portable: bool,
     /// UI language actually in use (resolved by the interface), for the tray menu.
     pub locale: String,
@@ -133,6 +140,7 @@ pub struct Inner {
     pub turn: Option<(u64, Instant)>,
     /// Save the overlay position once it stops moving.
     pub overlay_save_at: Option<Instant>,
+    pub update: Option<UpdateInfo>,
 }
 
 pub struct AppState(pub Mutex<Inner>);
@@ -152,10 +160,12 @@ impl AppState {
             hotkeys_paused: false,
             hotkey_errors: Vec::new(),
             turn_detection: false,
+            accessibility: true,
             portable,
             locale: "en".into(),
             turn: None,
             overlay_save_at: None,
+            update: None,
         }))
     }
 
@@ -220,8 +230,10 @@ impl Inner {
             accounts: self.accounts(),
             config: self.config.clone(),
             capabilities: Capabilities {
+                version: env!("CARGO_PKG_VERSION"),
                 os: std::env::consts::OS,
                 turn_detection: self.turn_detection,
+                accessibility: self.accessibility,
                 portable: self.portable,
                 config_path: self.config_path.display().to_string(),
             },
@@ -229,6 +241,7 @@ impl Inner {
                 paused: self.hotkeys_paused,
                 errors: self.hotkey_errors.clone(),
             },
+            update: self.update.clone(),
         }
     }
 

@@ -16,6 +16,11 @@ export const de: Messages = {
     "Die Reihenfolge wird automatisch aus der Zugreihenfolge im Kampf gelernt. Du kannst trotzdem ziehen.",
   "sort.hint.combatUnavailable": "Das Lernen im Kampf ist auf diesem System noch nicht verfügbar.",
 
+  "permission.title": "Domanage unter Bedienungshilfen erlauben",
+  "permission.body":
+    "macOS braucht diese Berechtigung, damit Domanage die Charakternamen lesen und zwischen den Dofus-Fenstern wechseln kann. Aktiviere Domanage unter Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen.",
+  "permission.open": "Systemeinstellungen öffnen",
+
   "empty.title": "Kein Dofus-Fenster gefunden.",
   "empty.body":
     "Öffne die Spielclients: Sie erscheinen hier automatisch. Falls nicht, prüfe den Prozessnamen in den Einstellungen (aktuell: {names}).",
@@ -80,4 +85,17 @@ export const de: Messages = {
   "error.noProcessNames": "Gib mindestens einen Prozessnamen an.",
   "error.autostart": "Der Systemstart konnte nicht geändert werden: {detail}",
   "error.unknown": "Etwas ist schiefgelaufen: {detail}",
+
+  "update.available": "Version {version} ist verfügbar.",
+  "update.install": "Aktualisieren und neu starten",
+  "update.installing": "Wird aktualisiert…",
+  "update.download": "Herunterladen",
+  "settings.updates": "Updates",
+  "settings.checkUpdates": "Automatisch nach Updates suchen",
+  "settings.checkNow": "Jetzt prüfen",
+  "settings.checking": "Wird geprüft…",
+  "settings.upToDate": "Du hast die neueste Version ({version}).",
+  "settings.version": "Version {version}",
+  "settings.openLogs": "Log-Ordner öffnen",
+  "error.update": "Update fehlgeschlagen: {detail}",
 };

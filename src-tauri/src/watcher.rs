@@ -27,7 +27,7 @@ pub fn start(app: AppHandle) {
                 run_tick(&app, me, tick, &mut last, &mut overlay_visible)
             }));
             if step.is_err() {
-                eprintln!("watcher tick panicked; continuing");
+                log::error!("watcher tick panicked; continuing");
             }
             tick = tick.wrapping_add(1);
             thread::sleep(TICK);
@@ -45,15 +45,33 @@ fn run_tick(
     let fg = platform::foreground();
     let scanned = if tick.is_multiple_of(SCAN_EVERY) {
         let names = app.state::<AppState>().lock().config.process_names.clone();
-        Some(platform::list_windows(&names))
+        Some((
+            platform::list_windows(&names),
+            platform::accessibility_granted(),
+        ))
     } else {
         None
     };
+    // macOS: the F-row without fn needs Accessibility; start once it is granted.
+    if scanned
+        .as_ref()
+        .is_some_and(|(_, accessibility)| *accessibility)
+    {
+        hotkeys::start_fn_keys(app);
+    }
     let (changed, want, need_apply, overlay_want) = {
         let st = app.state::<AppState>();
         let mut s = st.lock();
-        if let Some(raw) = scanned {
-            s.windows = raw.into_iter().map(GameWindow::from_raw).collect();
+        let mut permission_changed = false;
+        if let Some((raw, accessibility)) = scanned {
+            permission_changed = s.accessibility != accessibility;
+            s.accessibility = accessibility;
+            let windows: Vec<GameWindow> = raw.into_iter().map(GameWindow::from_raw).collect();
+            if windows != s.windows {
+                let names: Vec<String> = windows.iter().map(|w| w.key()).collect();
+                log::info!("game windows: {names:?}");
+            }
+            s.windows = windows;
             if s.register_new_characters() {
                 s.save();
             }
@@ -72,7 +90,7 @@ fn run_tick(
             s.save();
         }
         let accounts = s.accounts();
-        let changed = last.as_ref() != Some(&accounts);
+        let changed = permission_changed || last.as_ref() != Some(&accounts);
         if changed {
             *last = Some(accounts);
         }

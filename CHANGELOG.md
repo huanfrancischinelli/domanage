@@ -4,6 +4,18 @@ All notable changes to this project. The format is based on [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Added
+- macOS support: Dofus windows are detected with their character names, and hotkeys, the floating bar and the tray switch between them. macOS asks for the Accessibility permission on first launch; until it is granted, the app shows a banner with a button that opens the right System Settings page. Turn detection is still Windows only.
+- macOS: the F keys work without holding `fn`. While the hotkeys are active, an F key whose slot has an open account switches to it instead of changing brightness, volume, Mission Control and so on; the other keys keep their usual function.
+
+- macOS release: a universal `.dmg` (Apple Silicon and Intel) is published with every version, next to the Windows files.
+- Automatic updates: the app checks for new versions on startup and twice a day, and installs them with one click ("Update and restart"). Portable copies show the new version with a download button. The check can be turned off in the settings, or run by hand.
+- Log file (`domanage.log`) recording the game windows found, hotkey problems and errors, with an "Open logs folder" button in the settings.
+- The settings file now has a format version, so future versions can migrate it safely. A file saved by a newer version is kept as a copy before being read.
+
+### Fixed
+- macOS: minimized Dofus windows are restored and brought to the front.
+
 ## [0.4.1] - 2026-12-06
 
 ### Security

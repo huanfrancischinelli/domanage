@@ -1,10 +1,10 @@
 use std::str::FromStr;
 use tauri::{AppHandle, Manager};
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut};
 
 use crate::config::Config;
 use crate::error::{AppError, AppResult};
-use crate::platform;
+use crate::platform::{self, FnMods};
 use crate::state::{Action, AppState};
 
 pub fn parse(s: &str) -> AppResult<Shortcut> {
@@ -64,7 +64,7 @@ pub fn apply(app: &AppHandle, active: bool) {
     };
     let gs = app.global_shortcut();
     if let Err(e) = gs.unregister_all() {
-        eprintln!("failed to release hotkeys: {e}");
+        log::warn!("failed to release hotkeys: {e}");
     }
     let mut registered = Vec::new();
     let mut errors = Vec::new();
@@ -72,7 +72,7 @@ pub fn apply(app: &AppHandle, active: bool) {
         match gs.register(sc) {
             Ok(()) => registered.push((sc.id(), action)),
             Err(e) => {
-                eprintln!("failed to register hotkey {name}: {e}");
+                log::warn!("failed to register hotkey {name}: {e}");
                 errors.push(name);
             }
         }
@@ -141,10 +141,77 @@ pub fn set_paused(app: &AppHandle, paused: bool) {
 /// Focuses a window and updates the known focus right away (without waiting for the next tick).
 pub fn focus(app: &AppHandle, id: u64) -> bool {
     let ok = platform::focus(id);
+    if !ok {
+        log::warn!("the system refused to focus window {id}");
+    }
     if ok {
         app.state::<AppState>().lock().foreground = Some(id);
     }
     ok
+}
+
+/// macOS: lets the F-row act as F1–F12 without `fn` while the hotkeys are
+/// active. Safe to call repeatedly; it only starts once (needs Accessibility).
+pub fn start_fn_keys(app: &AppHandle) {
+    let handle = app.clone();
+    platform::start_fn_key_tap(Box::new(move |fkey, mods, pressed| {
+        on_fn_key(&handle, fkey, mods, pressed)
+    }));
+}
+
+fn fn_shortcut(fkey: u8, m: FnMods) -> Option<Shortcut> {
+    let code = match fkey {
+        1 => Code::F1,
+        2 => Code::F2,
+        3 => Code::F3,
+        4 => Code::F4,
+        5 => Code::F5,
+        6 => Code::F6,
+        7 => Code::F7,
+        8 => Code::F8,
+        9 => Code::F9,
+        10 => Code::F10,
+        11 => Code::F11,
+        12 => Code::F12,
+        _ => return None,
+    };
+    let mut mods = Modifiers::empty();
+    mods.set(Modifiers::SHIFT, m.shift);
+    mods.set(Modifiers::CONTROL, m.control);
+    mods.set(Modifiers::ALT, m.alt);
+    mods.set(Modifiers::SUPER, m.command);
+    Some(Shortcut::new(Some(mods), code))
+}
+
+/// Whether the action would switch to an open account.
+fn action_has_account(action: Action, accounts: usize) -> bool {
+    match action {
+        Action::Slot(i) => i < accounts,
+        Action::Next | Action::Prev => accounts > 0,
+    }
+}
+
+/// Runs on the event tap's thread: answers fast, the action runs on the main thread.
+fn on_fn_key(app: &AppHandle, fkey: u8, mods: FnMods, pressed: bool) -> bool {
+    let Some(sc) = fn_shortcut(fkey, mods) else {
+        return false;
+    };
+    // Only keys that would switch to an open account are taken; the others
+    // keep their system function (brightness, Mission Control, media...).
+    let bound = {
+        let st = app.state::<AppState>();
+        let s = st.lock();
+        s.hotkeys_active
+            && s.bindings
+                .iter()
+                .find(|(id, _)| *id == sc.id())
+                .is_some_and(|(_, action)| action_has_account(*action, s.windows.len()))
+    };
+    if bound && pressed {
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || on_shortcut(&handle, &sc));
+    }
+    bound
 }
 
 /// "KeyA" -> "A", "Digit1" -> "1", "Control+F1" -> "Ctrl+F1" (for the tray menu).
@@ -196,6 +263,40 @@ mod tests {
             validate(&c),
             Err(AppError::DuplicateHotkey { .. })
         ));
+    }
+
+    #[test]
+    fn fn_row_keys_match_configured_hotkeys() {
+        let none = FnMods::default();
+        assert_eq!(
+            fn_shortcut(1, none).unwrap().id(),
+            parse("F1").unwrap().id()
+        );
+        assert_eq!(
+            fn_shortcut(8, none).unwrap().id(),
+            parse("F8").unwrap().id()
+        );
+        let ctrl = FnMods {
+            control: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            fn_shortcut(2, ctrl).unwrap().id(),
+            parse("Control+F2").unwrap().id()
+        );
+        assert_ne!(
+            fn_shortcut(2, ctrl).unwrap().id(),
+            parse("F2").unwrap().id()
+        );
+    }
+
+    #[test]
+    fn fn_row_only_takes_slots_with_an_account() {
+        assert!(action_has_account(Action::Slot(0), 2));
+        assert!(action_has_account(Action::Slot(1), 2));
+        assert!(!action_has_account(Action::Slot(2), 2));
+        assert!(!action_has_account(Action::Next, 0));
+        assert!(action_has_account(Action::Prev, 1));
     }
 
     #[test]

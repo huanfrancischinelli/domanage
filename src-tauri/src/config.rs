@@ -23,9 +23,16 @@ pub enum HotkeyScope {
     Always,
 }
 
+/// Version of the settings file format. When a change needs old files to be
+/// converted, bump it and add a step to `migrate`.
+pub const CONFIG_VERSION: u32 = 1;
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Config {
+    /// Format version (see CONFIG_VERSION). Files from before it existed read as 0.
+    #[serde(default)]
+    pub version: u32,
     /// "auto" (system language) or a language code: fr, en, es, pt, de, it.
     pub language: String,
     /// Character order (key = character name).
@@ -47,11 +54,14 @@ pub struct Config {
     /// Physical position (pixels) of the overlay; None = top of the primary screen.
     pub overlay_position: Option<(i32, i32)>,
     pub launch_at_login: bool,
+    /// Look for new versions on startup and twice a day.
+    pub check_updates: bool,
 }
 
 impl Default for Config {
     fn default() -> Self {
         Self {
+            version: CONFIG_VERSION,
             language: "auto".into(),
             order: Vec::new(),
             initiative: HashMap::new(),
@@ -67,6 +77,7 @@ impl Default for Config {
             overlay_opacity: 0.92,
             overlay_position: None,
             launch_at_login: false,
+            check_updates: true,
         }
     }
 }
@@ -85,12 +96,25 @@ pub fn load(path: &Path, legacy: Option<&Path>) -> Config {
     let mut config: Config = match fs::read_to_string(path) {
         Ok(text) => serde_json::from_str(&text).unwrap_or_else(|e| {
             // Keep the unreadable file aside instead of overwriting it later.
-            eprintln!("config is unreadable ({e}); starting with defaults");
+            log::error!("config is unreadable ({e}); starting with defaults");
             let _ = fs::copy(path, path.with_extension("json.bad"));
             Config::default()
         }),
         Err(_) => Config::default(),
     };
+    if config.version > CONFIG_VERSION {
+        // Saved by a newer Domanage (the user went back a version): keep a
+        // copy, because saving here drops whatever this version doesn't know.
+        log::warn!(
+            "settings were saved by a newer version (format {}); keeping a copy",
+            config.version
+        );
+        let _ = fs::copy(
+            path,
+            path.with_extension(format!("json.v{}", config.version)),
+        );
+    }
+    migrate(&mut config);
     // Older versions could save pre-login titles ("Dofus 3.x") as characters.
     config.order.retain(|k| crate::state::is_character_name(k));
     config
@@ -104,20 +128,29 @@ pub fn load(path: &Path, legacy: Option<&Path>) -> Config {
     config
 }
 
+/// Brings settings from older formats up to CONFIG_VERSION, one step at a time.
+fn migrate(config: &mut Config) {
+    if config.version < 1 {
+        // 0 -> 1: files from before 1.0 have no version; nothing else changed.
+        log::info!("settings migrated to format 1");
+    }
+    config.version = CONFIG_VERSION;
+}
+
 pub fn save(path: &Path, config: &Config) {
     if let Some(dir) = path.parent() {
         let _ = fs::create_dir_all(dir);
     }
     let json = match serde_json::to_string_pretty(config) {
         Ok(json) => json,
-        Err(e) => return eprintln!("failed to serialize config: {e}"),
+        Err(e) => return log::error!("failed to serialize config: {e}"),
     };
     // Write to a temporary file and rename it over the old one, so a crash or
     // power loss mid-write never leaves a half-written config.
     let tmp = path.with_extension("json.tmp");
     let res = fs::write(&tmp, json).and_then(|()| fs::rename(&tmp, path));
     if let Err(e) = res {
-        eprintln!("failed to save config: {e}");
+        log::error!("failed to save config: {e}");
         let _ = fs::remove_file(&tmp);
     }
 }
@@ -143,6 +176,26 @@ mod tests {
         let fallback = load(&path, None);
         assert_eq!(fallback.order, Vec::<String>::new());
         assert!(path.with_extension("json.bad").exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn versions_the_settings_format() {
+        let dir = std::env::temp_dir().join(format!("domanage-ver-{}", std::process::id()));
+        let path = dir.join("config.json");
+        fs::create_dir_all(&dir).unwrap();
+
+        // A file from before versioning reads as format 0 and is migrated.
+        fs::write(&path, r#"{ "order": ["Someone"] }"#).unwrap();
+        let old = load(&path, None);
+        assert_eq!(old.version, CONFIG_VERSION);
+        assert_eq!(old.order, vec!["Someone".to_string()]);
+
+        // A file from a newer version is loaded and a copy is kept.
+        fs::write(&path, r#"{ "version": 99, "order": ["Someone"] }"#).unwrap();
+        let newer = load(&path, None);
+        assert_eq!(newer.version, CONFIG_VERSION);
+        assert!(path.with_extension("json.v99").exists());
         let _ = fs::remove_dir_all(&dir);
     }
 }
