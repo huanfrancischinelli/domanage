@@ -52,6 +52,13 @@ fn run_tick(
     } else {
         None
     };
+    // macOS: the F-row without fn needs Accessibility; start once it is granted.
+    if scanned
+        .as_ref()
+        .is_some_and(|(_, accessibility)| *accessibility)
+    {
+        hotkeys::start_fn_keys(app);
+    }
     let (changed, want, need_apply, overlay_want) = {
         let st = app.state::<AppState>();
         let mut s = st.lock();

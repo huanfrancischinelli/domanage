@@ -815,7 +815,9 @@ name = "domanage"
 version = "0.4.1"
 dependencies = [
  "core-foundation",
+ "objc2",
  "objc2-app-kit",
+ "objc2-core-graphics",
  "objc2-foundation",
  "serde",
  "serde_json",
@@ -2269,6 +2271,7 @@ dependencies = [
  "libc",
  "objc2",
  "objc2-core-foundation",
+ "objc2-core-graphics",
  "objc2-foundation",
  "objc2-quartz-core",
 ]

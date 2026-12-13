@@ -15,6 +15,7 @@ Domanage finds your open Dofus windows and lets you switch characters with a sin
 - **Automatic detection** of Dofus windows. The character name and class are read from the window title (`Name - Class - version - Release`).
 - **Global, exclusive hotkeys**. They default to F1–F8, and any key or combination can be set. There are also next/previous account hotkeys. While the app is open, those keys work only for it. Optionally, they can be active only while a Dofus window has focus.
 - **Pause hotkeys** from the app or the tray, to give the keys back to other programs.
+- **No `fn` needed on Mac keyboards**: while the hotkeys are active, F1–F8 switch accounts without holding `fn`. Only the keys whose slot has an open account are taken; the rest keep their brightness, volume and media functions.
 - **Three sort modes**:
   - **Manual**: drag the accounts in the list.
   - **Initiative**: sorted by the initiative you enter for each account.

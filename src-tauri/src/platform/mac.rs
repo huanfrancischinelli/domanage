@@ -16,6 +16,9 @@ use objc2_app_kit::{NSApplicationActivationOptions, NSRunningApplication, NSWork
 
 use super::{matches_process, AttentionCallback, Foreground, RawWindow};
 
+mod fnkeys;
+pub use fnkeys::start_fn_key_tap;
+
 type AXError = i32;
 const AX_SUCCESS: AXError = 0;
 

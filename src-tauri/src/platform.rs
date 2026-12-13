@@ -18,6 +18,19 @@ pub struct Foreground {
 /// Called with the id of the window that requested attention.
 pub type AttentionCallback = Box<dyn Fn(u64) + Send + Sync + 'static>;
 
+/// Modifier keys held with an F key seen without `fn` (macOS).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct FnMods {
+    pub shift: bool,
+    pub control: bool,
+    pub alt: bool,
+    pub command: bool,
+}
+
+/// `(fkey 1-12, modifiers, pressed)` -> whether it is a hotkey (swallow it).
+#[allow(dead_code)]
+pub type FnKeyCallback = Box<dyn Fn(u8, FnMods, bool) -> bool + Send + Sync + 'static>;
+
 /// Matches the executable name against the configured list (no extension, case-insensitive).
 #[allow(dead_code)]
 pub fn matches_process(exe_name: &str, names: &[String]) -> bool {
@@ -44,6 +57,11 @@ pub fn request_accessibility() -> bool {
 }
 #[cfg(not(target_os = "macos"))]
 pub fn open_accessibility_settings() {}
+/// Only Mac keyboards need `fn` for the F keys; elsewhere there is nothing to do.
+#[cfg(not(target_os = "macos"))]
+pub fn start_fn_key_tap(_cb: FnKeyCallback) -> bool {
+    false
+}
 
 #[cfg(windows)]
 mod win;
